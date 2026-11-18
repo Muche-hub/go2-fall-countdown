@@ -23,7 +23,8 @@ import numpy as np
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import Cache, WindowBatcher, fit_standardizer, hazard_rate, noise_levels, standardize, window_ends  # noqa: E402
+from data import (Cache, WindowBatcher, bias_levels, filter_eps, fit_standardizer, hazard_rate, noise_levels,  # noqa: E402
+                  parse_spec, select_signals, standardize, window_ends)
 from evaluate import evaluate_run  # noqa: E402
 from loss import masked_bce  # noqa: E402
 from models import build_model, init_output_bias, n_params  # noqa: E402
@@ -84,6 +85,9 @@ def main():
     ap.add_argument("--alarm_min_on", type=int, default=5, help="steps the alarm must hold (5 = 0.1 s)")
     ap.add_argument("--score_from_step", type=int, default=0,
                     help="final scoring starts at this step at the earliest (window-length test: 199 for all)")
+    ap.add_argument("--signals", default="all", help="sensor groups to use: all, or e.g. gyro,acc,grav (step 3)")
+    ap.add_argument("--exclude", default="", help="leave out of training AND validation, e.g. cause:push (step 4)")
+    ap.add_argument("--augment", default="", help="realistic corruption while training, e.g. bias=1,delay=2,drop=0.05")
     ap.add_argument("--tag", default="", help="extra name for the run folder, e.g. tune/h64_d03")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="cuda")
@@ -107,7 +111,12 @@ def main():
     # ---- data ----
     t0 = time.time()
     cache = Cache(a.cache, a.labels)
+    select_signals(cache, a.signals)
     train_eps, val_eps = cache.episodes("train"), cache.episodes("val")
+    if a.exclude:
+        train_eps = filter_eps(cache, train_eps, exclude=a.exclude)
+        val_eps = filter_eps(cache, val_eps, exclude=a.exclude)
+        print(f"left out of training and validation: {a.exclude}")
     if a.smoke:
         rng = np.random.default_rng(a.seed)
         train_eps = np.sort(rng.choice(train_eps, min(300, len(train_eps)), replace=False))
@@ -119,7 +128,7 @@ def main():
     mean, std = fit_standardizer(cache, train_eps)                        # TRAIN episodes only
     Z, clipped = standardize(cache.X, mean, std)
     print(f"standardized with train statistics; clipped share {clipped * 100:.4f}%")
-    batcher = WindowBatcher(Z, cache.Y, a.win, dev, data_dev)
+    batcher = WindowBatcher(Z, cache.Y, a.win, dev, data_dev, ep_start=cache.ep_start if a.augment else None)
     del Z
 
     val_ends, _ = window_ends(cache, val_eps, a.win, stride=a.stride, phase=0)
@@ -139,6 +148,12 @@ def main():
     noise = torch.tensor(noise_levels(cache.signals) / std * a.noise, device=dev) if a.noise > 0 else None
     if noise is not None:
         print(f"training with sensor noise x{a.noise:g} (validation stays clean)")
+    aug = None
+    if a.augment:
+        sp = parse_spec(a.augment)
+        aug = {"delay": int(sp.get("delay", 0)), "drop": sp.get("drop", 0.0),
+               "bias": torch.tensor(bias_levels(cache.signals) / std * sp["bias"], device=dev) if sp.get("bias") else None}
+        print(f"training with realistic corruption: {a.augment}")
     print(f"model {a.model}: {n_params(model):,} trainable numbers")
 
     cfg = vars(a).copy()
@@ -162,7 +177,7 @@ def main():
         model.train()
         tot, n = 0.0, 0
         for e in batches(ends, a.batch):
-            x, y = batcher.get(e, noise)
+            x, y = batcher.get(e, noise, aug)
             loss = masked_bce(model(x), y)
             opt.zero_grad(set_to_none=True)
             loss.backward()
@@ -202,9 +217,9 @@ def main():
                 m["split"] = "val_unused"
         smoke_cache = os.path.join(name, "_smoke_cache")
         _write_smoke_cache(cache, smoke_cache)
-        evaluate_run(name, smoke_cache, "val", a.device, a.alarm_thr, min_on=a.alarm_min_on)
+        evaluate_run(name, smoke_cache, "val", a.device, a.alarm_thr, min_on=a.alarm_min_on, exclude=a.exclude or None)
     else:
-        evaluate_run(name, a.cache, "val", a.device, a.alarm_thr, min_on=a.alarm_min_on)
+        evaluate_run(name, a.cache, "val", a.device, a.alarm_thr, min_on=a.alarm_min_on, exclude=a.exclude or None)
     print(f"\nall results in {name}")
 
 

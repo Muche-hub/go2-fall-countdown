@@ -104,12 +104,13 @@ def predictions(run, cache_path=TEST_CACHE, labels=TEST_LABELS, split="test"):
         return _PRED[key]
     import argparse
     import torch
-    from data import Cache, WindowBatcher, standardize, window_ends
+    from data import Cache, WindowBatcher, select_signals, standardize, window_ends
     from models import build_model
     rd = os.path.join(RES, run)
     cfg = json.load(open(os.path.join(rd, "config.json")))
     ck = torch.load(os.path.join(rd, "best.pt"), map_location="cpu", weights_only=False)
     cache = Cache(cache_path, labels)
+    select_signals(cache, cfg.get("signals", "all"))
     model = build_model(cfg["model"], len(cache.signals), cache.n_box, argparse.Namespace(**cfg))
     model.load_state_dict(ck["model"])
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")

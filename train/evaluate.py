@@ -643,16 +643,17 @@ def predict(model, batcher, ends, batch=1024):
 
 
 def evaluate_run(run_dir, cache_path, split, device="cuda", alarm_thr=None, tag=None, labels=None,
-                 min_on=None, eval_noise=0.0, seed=0):
+                 min_on=None, eval_noise=0.0, seed=0, exclude=None, only=None, corrupt_spec=None):
     """Load a finished run (model + its saved standardization) and score it on one split of a cache.
     On 'val' the operating threshold is chosen and saved (operating.json); on any other split it is reused."""
     import torch
-    from data import Cache, WindowBatcher, noise_levels, standardize, window_ends
+    from data import Cache, WindowBatcher, corrupt, filter_eps, noise_levels, parse_spec, select_signals, standardize, window_ends
     from models import build_model
     with open(os.path.join(run_dir, "config.json")) as fh:
         cfg = json.load(fh)
     ck = torch.load(os.path.join(run_dir, "best.pt"), map_location="cpu", weights_only=False)
     cache = Cache(cache_path, labels or cfg["labels"])
+    select_signals(cache, cfg.get("signals", "all"))
     if cache.n_box != ck["n_box"]:
         raise SystemExit(f"label set has {cache.n_box} boxes but the model has {ck['n_box']}")
     args = argparse.Namespace(**cfg)
@@ -666,14 +667,19 @@ def evaluate_run(run_dir, cache_path, split, device="cuda", alarm_thr=None, tag=
         rng = np.random.default_rng(seed)
         lv = noise_levels(cache.signals) * eval_noise
         X = X + rng.uniform(-1, 1, X.shape).astype(np.float32) * lv
+    if corrupt_spec:                         # robustness test: realistic sensor problems (delay, drops, bias, noise)
+        X = corrupt(X, cache.ep_start, cache.signals, parse_spec(corrupt_spec), seed)
     Z, clipped = standardize(X, mean, std)
     batcher = WindowBatcher(Z, cache.Y, cfg["win"], dev, dev if cfg.get("data_on_gpu", True) and dev.type == "cuda" else torch.device("cpu"))
     eps = cache.episodes(split)
+    # a run trained without some episodes is scored without them too - unless we ask for exactly those (--only)
+    excl = exclude if (exclude is not None or only) else (cfg.get("exclude") or None)
+    eps = filter_eps(cache, eps, exclude=excl, only=only)
     ends, owner = window_ends(cache, eps, cfg["win"], stride=1, first=cfg.get("score_from_step", 0))
     D = predict(model, batcher, ends)
     Y = cache.Y[ends]
     op_path = os.path.join(run_dir, "operating.json")
-    choose = split == "val" and eval_noise == 0 and alarm_thr is None
+    choose = split == "val" and eval_noise == 0 and alarm_thr is None and not only and not corrupt_spec
     imm = None
     if alarm_thr is not None:
         thr, src = alarm_thr, "command line"
@@ -700,7 +706,13 @@ def evaluate_run(run_dir, cache_path, split, device="cuda", alarm_thr=None, tag=
                        "hysteresis_off_factor": HYST, "hold_steps": HOLD}, fh, indent=1)
     rep["clipped_share"] = clipped
     rep["eval_noise"] = eval_noise
-    tag = tag or (split if eval_noise == 0 else f"{split}_noise{eval_noise:g}")
+    rep["only"], rep["exclude"], rep["corrupt"] = only, excl, corrupt_spec
+    if tag is None:
+        tag = split if eval_noise == 0 else f"{split}_noise{eval_noise:g}"
+        if only:
+            tag += "_only_" + only.replace(":", "_")
+        if corrupt_spec:
+            tag += "_corrupt_" + corrupt_spec.replace("=", "").replace(",", "_").replace(".", "p")
     title = f"{os.path.basename(run_dir.rstrip('/'))}  on  {tag}"
     with open(os.path.join(run_dir, f"metrics_{tag}.json"), "w") as fh:
         json.dump(rep, fh, indent=1, default=float)
@@ -724,10 +736,12 @@ def main():
     ap.add_argument("--labels", default=None, help="label set name in the cache (default: the one used in training)")
     ap.add_argument("--min_on", type=int, default=None, help="steps the alarm must hold (default: from the run)")
     ap.add_argument("--eval_noise", type=float, default=0.0, help="robustness test: add sensor noise (1 = standard level)")
+    ap.add_argument("--only", default=None, help="score only these episodes, e.g. cause:push or terrain:stairs_down")
+    ap.add_argument("--corrupt", default=None, help="realistic sensor problems, e.g. delay=2 / drop=0.1 / bias=1")
     ap.add_argument("--device", default="cuda")
     a = ap.parse_args()
     evaluate_run(os.path.expanduser(a.run), a.cache, a.split, a.device, a.alarm_thr, labels=a.labels,
-                 min_on=a.min_on, eval_noise=a.eval_noise)
+                 min_on=a.min_on, eval_noise=a.eval_noise, only=a.only, corrupt_spec=a.corrupt)
 
 
 if __name__ == "__main__":

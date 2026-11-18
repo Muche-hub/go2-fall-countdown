@@ -17,6 +17,87 @@ CLIP = 10.0
 NOISE = {"gyro": 0.2, "acc": 0.5, "proj_grav": 0.05, "joint_pos": 0.01, "joint_vel": 1.5}
 
 
+# constant per-episode sensor offsets (uniform +-level), for the realistic-corruption tests (our choice)
+BIAS = {"gyro": 0.05, "acc": 0.2, "proj_grav": 0.02, "joint_pos": 0.01, "joint_vel": 0.2}
+SIGNAL_GROUPS = {"gyro": "gyro_", "acc": "acc_", "grav": "proj_grav_", "jpos": "joint_pos_", "jvel": "joint_vel_"}
+
+
+def _levels(signals, table):
+    return np.array([table[next(k for k in table if s.startswith(k + "_"))] for s in signals], np.float32)
+
+
+def bias_levels(signals):
+    return _levels(signals, BIAS)
+
+
+def select_signals(cache, sel):
+    """Keep only some sensors. sel: 'all' / None, a comma list of groups (gyro,acc,grav,jpos,jvel),
+    or a list of exact signal names (as saved in a run's config)."""
+    if sel is None or sel == "all" or sel == "":
+        return
+    names = sel.split(",") if isinstance(sel, str) else list(sel)
+    if all(n in cache.signals for n in names):
+        idx = [cache.signals.index(n) for n in names]
+    else:
+        idx = [i for i, s in enumerate(cache.signals) if any(s.startswith(SIGNAL_GROUPS[g]) for g in names)]
+    if len(idx) == len(cache.signals):
+        return
+    cache.X = np.ascontiguousarray(cache.X[:, idx])
+    cache.signals = [cache.signals[i] for i in idx]
+
+
+def match(m, spec):
+    """spec 'cause:push' (episode has push, alone or in a mix) or 'terrain:stairs_down'."""
+    kind, val = spec.split(":", 1)
+    if kind == "cause":
+        return val in m["group"].split("+")
+    if kind == "terrain":
+        return m["terrain"] == val
+    raise ValueError(spec)
+
+
+def filter_eps(cache, eps, exclude=None, only=None):
+    if exclude:
+        eps = np.array([e for e in eps if not match(cache.meta[e], exclude)], dtype=np.int64)
+    if only:
+        eps = np.array([e for e in eps if match(cache.meta[e], only)], dtype=np.int64)
+    return eps
+
+
+def parse_spec(s):
+    """'bias=1,delay=2,drop=0.05,noise=1' -> dict"""
+    out = {}
+    for part in (s or "").split(","):
+        if part.strip():
+            k, v = part.split("=")
+            out[k.strip()] = float(v)
+    return out
+
+
+def corrupt(X, ep_start, signals, spec, seed=0):
+    """Realistic sensor problems, per episode, in physical units (test-time robustness):
+    delay = readings arrive d steps late; drop = each step lost with probability p (last value held);
+    bias = constant offset per episode (x BIAS levels); noise = uniform noise (x NOISE levels)."""
+    rng = np.random.default_rng(seed)
+    Xc = X.copy()
+    lv, bl = noise_levels(signals), bias_levels(signals)
+    d = int(spec.get("delay", 0)); p = spec.get("drop", 0.0); b = spec.get("bias", 0.0); n = spec.get("noise", 0.0)
+    for s, e in zip(ep_start[:-1], ep_start[1:]):
+        seg = Xc[s:e]
+        L = len(seg)
+        if d > 0:
+            seg = np.concatenate([np.repeat(seg[:1], min(d, L), 0), seg[:max(L - d, 0)]])[:L]
+        if p > 0:
+            keep = rng.random(L) > p; keep[0] = True
+            seg = seg[np.maximum.accumulate(np.where(keep, np.arange(L), 0))]
+        if b > 0:
+            seg = seg + rng.uniform(-1, 1, (1, seg.shape[1])).astype(np.float32) * bl * b
+        if n > 0:
+            seg = seg + rng.uniform(-1, 1, seg.shape).astype(np.float32) * lv * n
+        Xc[s:e] = seg
+    return Xc
+
+
 def noise_levels(signals):
     """one noise level per signal name, e.g. 'gyro_x' -> 0.2"""
     out = []
@@ -108,22 +189,43 @@ def hazard_rate(Y, ends):
 class WindowBatcher:
     """Cuts windows on the fly from the standardized data held as one torch tensor."""
 
-    def __init__(self, Z, Y, win, device, data_device):
+    def __init__(self, Z, Y, win, device, data_device, ep_start=None):
         import torch
         self.torch = torch
         self.Z = torch.from_numpy(Z).to(data_device)
         self.Y = torch.from_numpy(Y).to(data_device)
+        self.win = win
         self.offs = torch.arange(-win + 1, 1, device=data_device)
         self.device = device
         self.data_device = data_device
+        self.row_start = None
+        if ep_start is not None:                            # needed only for delay augmentation
+            lens = np.diff(ep_start)
+            self.row_start = torch.from_numpy(np.repeat(ep_start[:-1], lens).astype(np.int64)).to(data_device)
 
-    def get(self, ends, noise=None):
+    def get(self, ends, noise=None, aug=None):
         """ends: 1-D int64 numpy array -> x (B, win, C) float32, y (B, n_box) int8, on `device`.
-        noise: optional (C,) tensor of uniform noise levels in standardized units (training augmentation)."""
-        e = self.torch.from_numpy(np.ascontiguousarray(ends)).to(self.data_device)
-        idx = e[:, None] + self.offs[None, :]
+        noise: optional (C,) tensor of uniform noise levels in standardized units (training augmentation).
+        aug: optional dict for realistic-corruption training: delay (max steps), drop (prob), bias ((C,) tensor)."""
+        T = self.torch
+        e = T.from_numpy(np.ascontiguousarray(ends)).to(self.data_device)
+        e_in = e
+        if aug and aug.get("delay", 0) > 0 and self.row_start is not None:
+            d = T.randint(0, int(aug["delay"]) + 1, e.shape, device=e.device)
+            d = T.minimum(d, e - self.row_start[e] - (self.win - 1)).clamp(min=0)
+            e_in = e - d                                    # the inputs arrive late; the label stays at e
+        idx = e_in[:, None] + self.offs[None, :]
         x = self.Z[idx].to(self.device, non_blocking=True)
         y = self.Y[e].to(self.device, non_blocking=True)
+        if aug and aug.get("drop", 0) > 0:
+            B, W, C = x.shape
+            keep = T.rand(B, W, device=x.device) > aug["drop"]
+            keep[:, 0] = True
+            pos = T.where(keep, T.arange(W, device=x.device).expand(B, W), T.zeros_like(keep, dtype=T.long))
+            pos = T.cummax(pos, dim=1).values
+            x = T.gather(x, 1, pos[:, :, None].expand(B, W, C))
+        if aug and aug.get("bias") is not None:
+            x = x + (T.rand(x.shape[0], 1, x.shape[2], device=x.device) * 2 - 1) * aug["bias"]
         if noise is not None:
-            x = x + (self.torch.rand_like(x) * 2 - 1) * noise
+            x = x + (T.rand_like(x) * 2 - 1) * noise
         return x, y

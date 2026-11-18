@@ -50,12 +50,13 @@ def predict_cached(run):
         return {k: z[k] for k in z.files}
     import argparse as ap_
     import torch
-    from data import Cache, WindowBatcher, standardize, window_ends
+    from data import Cache, WindowBatcher, select_signals, standardize, window_ends
     from models import build_model
     rd = os.path.join(RES, run)
     cfg = json.load(open(os.path.join(rd, "config.json")))
     ck = torch.load(os.path.join(rd, "best.pt"), map_location="cpu", weights_only=False)
     cache = Cache(CACHE, LABELS)
+    select_signals(cache, cfg.get("signals", "all"))
     model = build_model(cfg["model"], len(cache.signals), cache.n_box, ap_.Namespace(**cfg))
     model.load_state_dict(ck["model"])
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")

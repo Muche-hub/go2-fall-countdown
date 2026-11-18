@@ -59,7 +59,5 @@ for s in 0 1 2 3 4; do
   done
 done
 
-# D) tables: final table (all models) and statistics (CIs, paired tests vs LSTM)
-$PY -p train/final_table.py --split val 2>&1 | q
+# D) tables (statistics with all models are run once at the end of overnight.sh)
 $PY -p train/final_table.py --split test 2>&1 | q
-$PY -p train/stats.py 2>&1 | q | sed -n '/^locked test/,$p'

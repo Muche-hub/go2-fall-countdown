@@ -12,6 +12,19 @@ import numpy as np
 
 CLIP = 10.0
 
+# sensor noise levels in physical units (uniform +-level), similar to the noise used when training
+# Go2 walking policies in Isaac Lab; the accelerometer level is our own choice
+NOISE = {"gyro": 0.2, "acc": 0.5, "proj_grav": 0.05, "joint_pos": 0.01, "joint_vel": 1.5}
+
+
+def noise_levels(signals):
+    """one noise level per signal name, e.g. 'gyro_x' -> 0.2"""
+    out = []
+    for s in signals:
+        key = next(k for k in NOISE if s.startswith(k + "_"))
+        out.append(NOISE[key])
+    return np.array(out, np.float32)
+
 
 class Cache:
     def __init__(self, path, labels):
@@ -44,14 +57,15 @@ def observed_rows(Y, rows):
     return rows[(Y[rows] != -1).any(axis=1)]
 
 
-def window_ends(cache, eps, win, stride=1, phase=0):
+def window_ends(cache, eps, win, stride=1, phase=0, first=0):
     """Global row index of every usable window end in episodes `eps`, plus the episode of each end.
     First usable end is local step win-1 (a full window behind it). `phase` shifts the stride grid,
-    so that over several epochs every step gets used for training."""
+    so that over several epochs every step gets used for training.
+    `first`: start scoring no earlier than this local step (used to score different window lengths on the same steps)."""
     ends, owner = [], []
     for e in eps:
         s, L = cache.ep_start[e], cache.ep_start[e + 1] - cache.ep_start[e]
-        js = np.arange(win - 1 + phase, L, stride)
+        js = np.arange(max(win - 1, first) + phase, L, stride)
         if len(js) == 0:
             continue
         g = observed_rows(cache.Y, s + js)
@@ -103,10 +117,13 @@ class WindowBatcher:
         self.device = device
         self.data_device = data_device
 
-    def get(self, ends):
-        """ends: 1-D int64 numpy array -> x (B, win, C) float32, y (B, n_box) int8, on `device`."""
+    def get(self, ends, noise=None):
+        """ends: 1-D int64 numpy array -> x (B, win, C) float32, y (B, n_box) int8, on `device`.
+        noise: optional (C,) tensor of uniform noise levels in standardized units (training augmentation)."""
         e = self.torch.from_numpy(np.ascontiguousarray(ends)).to(self.data_device)
         idx = e[:, None] + self.offs[None, :]
-        x = self.Z[idx]
-        y = self.Y[e]
-        return x.to(self.device, non_blocking=True), y.to(self.device, non_blocking=True)
+        x = self.Z[idx].to(self.device, non_blocking=True)
+        y = self.Y[e].to(self.device, non_blocking=True)
+        if noise is not None:
+            x = x + (self.torch.rand_like(x) * 2 - 1) * noise
+        return x, y

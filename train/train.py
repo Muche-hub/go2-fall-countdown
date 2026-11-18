@@ -4,6 +4,7 @@
     python train/train.py --model logreg
     python train/train.py --model lstm --labels full_labels_5s        (5 s window, 50 boxes)
     python train/train.py --model lstm --smoke                         (tiny quick test run)
+    python train/train.py --model lstm --dropout 0.3 --noise 1 --tag tune/h64_d03_n1   (tuning run)
 
 Same for both models: data, episode split, 2 s causal windows, train-only standardization,
 masked log-loss, optimizer, early stopping on validation loss, and scoring.
@@ -22,7 +23,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import Cache, WindowBatcher, fit_standardizer, hazard_rate, standardize, window_ends  # noqa: E402
+from data import Cache, WindowBatcher, fit_standardizer, hazard_rate, noise_levels, standardize, window_ends  # noqa: E402
 from evaluate import evaluate_run  # noqa: E402
 from loss import masked_bce  # noqa: E402
 from models import build_model, init_output_bias, n_params  # noqa: E402
@@ -77,7 +78,13 @@ def main():
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--dropout", type=float, default=0.1)
     ap.add_argument("--short", type=int, default=25, help="logreg: short summary window in steps (25 = 0.5 s)")
-    ap.add_argument("--alarm_thr", type=float, default=0.5)
+    ap.add_argument("--noise", type=float, default=0.0,
+                    help="training augmentation: uniform sensor noise, 1 = standard level (gyro 0.2 rad/s, ...), 0 = off")
+    ap.add_argument("--alarm_thr", type=float, default=None, help="default: chosen on validation (max F1)")
+    ap.add_argument("--alarm_min_on", type=int, default=5, help="steps the alarm must hold (5 = 0.1 s)")
+    ap.add_argument("--score_from_step", type=int, default=0,
+                    help="final scoring starts at this step at the earliest (window-length test: 199 for all)")
+    ap.add_argument("--tag", default="", help="extra name for the run folder, e.g. tune/h64_d03")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--data_on_gpu", type=int, default=1, help="1 = keep all data on the GPU (fast), 0 = in normal memory")
@@ -93,7 +100,8 @@ def main():
     data_dev = dev if a.data_on_gpu else torch.device("cpu")
     torch.backends.cudnn.benchmark = True
 
-    name = a.out or f"{ROOT}/results/{a.model}_{a.labels}_w{a.win}_s{a.seed}" + ("_smoke" if a.smoke else "")
+    base = f"{a.model}_{a.labels}_w{a.win}_s{a.seed}" + ("_smoke" if a.smoke else "")
+    name = a.out or (f"{ROOT}/results/{a.tag}" if a.tag else f"{ROOT}/results/{base}")
     os.makedirs(name, exist_ok=True)
 
     # ---- data ----
@@ -125,6 +133,10 @@ def main():
         model.fit_feature_standardizer(batcher.get(e)[0] for e in batches(tr_ends0, 8192))   # TRAIN windows only
     init_output_bias(model, rate)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
+    sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, mode="min", factor=0.5, patience=1)
+    noise = torch.tensor(noise_levels(cache.signals) / std * a.noise, device=dev) if a.noise > 0 else None
+    if noise is not None:
+        print(f"training with sensor noise x{a.noise:g} (validation stays clean)")
     print(f"model {a.model}: {n_params(model):,} trainable numbers")
 
     cfg = vars(a).copy()
@@ -138,7 +150,7 @@ def main():
     # ---- training ----
     log_path = os.path.join(name, "train_log.csv")
     with open(log_path, "w", newline="") as fh:
-        csv.writer(fh).writerow(["epoch", "train_loss", "val_loss", "seconds"])
+        csv.writer(fh).writerow(["epoch", "train_loss", "val_loss", "lr", "seconds"])
     best, bad = float("inf"), 0
     rng = np.random.default_rng(a.seed)
     for ep in range(1, a.epochs + 1):
@@ -148,7 +160,7 @@ def main():
         model.train()
         tot, n = 0.0, 0
         for e in batches(ends, a.batch):
-            x, y = batcher.get(e)
+            x, y = batcher.get(e, noise)
             loss = masked_bce(model(x), y)
             opt.zero_grad(set_to_none=True)
             loss.backward()
@@ -156,12 +168,15 @@ def main():
             opt.step()
             tot += loss.item(); n += 1
         tr_loss = tot / max(n, 1)
-        va_loss = mean_loss(model, batcher, val_ends, 8192)
+        va_loss = mean_loss(model, batcher, val_ends, 1024)
+        lr_now = opt.param_groups[0]["lr"]
+        sched.step(va_loss)
         sec = time.time() - t1
         better = va_loss < best - 1e-6
-        print(f"epoch {ep:3d}  train loss {tr_loss:.5f}  val loss {va_loss:.5f}  {sec:.0f} s" + ("  *best" if better else ""))
+        print(f"epoch {ep:3d}  train loss {tr_loss:.5f}  val loss {va_loss:.5f}  lr {lr_now:.1e}  {sec:.0f} s"
+              + ("  *best" if better else ""))
         with open(log_path, "a", newline="") as fh:
-            csv.writer(fh).writerow([ep, f"{tr_loss:.6f}", f"{va_loss:.6f}", f"{sec:.1f}"])
+            csv.writer(fh).writerow([ep, f"{tr_loss:.6f}", f"{va_loss:.6f}", f"{lr_now:.2e}", f"{sec:.1f}"])
         if better:
             best, bad = va_loss, 0
             torch.save({"model": model.state_dict(), "mean": mean.tolist(), "std": std.tolist(),
@@ -185,9 +200,9 @@ def main():
                 m["split"] = "val_unused"
         smoke_cache = os.path.join(name, "_smoke_cache")
         _write_smoke_cache(cache, smoke_cache)
-        evaluate_run(name, smoke_cache, "val", a.device, a.alarm_thr)
+        evaluate_run(name, smoke_cache, "val", a.device, a.alarm_thr, min_on=a.alarm_min_on)
     else:
-        evaluate_run(name, a.cache, "val", a.device, a.alarm_thr)
+        evaluate_run(name, a.cache, "val", a.device, a.alarm_thr, min_on=a.alarm_min_on)
     print(f"\nall results in {name}")
 
 

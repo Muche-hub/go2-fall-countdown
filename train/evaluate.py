@@ -245,6 +245,162 @@ def subgroup_rows(C, Y, owner, meta, eps, res, box, key_fn):
     return out
 
 
+# ---------- two-level alarm: caution (chance within H) and imminent (chance within 1 s) ----------
+# Each level: switches ON when its chance has stayed >= on-threshold for `hold` steps in a row,
+# and switches OFF only when the chance drops below off = HYST * on (hysteresis, removes flicker).
+# Caution threshold  = max F1 for "fall within H" on validation (as before).
+# Imminent threshold = chosen on validation: catch as many fallers as possible, within fixed budgets:
+#                      healthy runs with any imminent alarm <= IMM_HEALTHY_MAX,
+#                      faulty runs that survive with any imminent alarm <= IMM_SURV_MAX.
+HYST = 0.7
+HOLD = 5
+IMM_H = 1.0
+IMM_HEALTHY_MAX = 0.02
+IMM_SURV_MAX = 0.20
+GRID = np.round(np.arange(0.05, 0.951, 0.01), 2)
+
+
+def _local_index(owner):
+    starts = np.r_[0, np.nonzero(np.diff(owner))[0] + 1]
+    first = np.repeat(starts, np.diff(np.r_[starts, len(owner)]))
+    return np.arange(len(owner)) - first
+
+
+def rolling_min(c, owner, m):
+    """min of the chance over the last m steps of the same episode (-inf until m steps exist)."""
+    if m <= 1:
+        return c.astype(np.float64)
+    from numpy.lib.stride_tricks import sliding_window_view
+    r = sliding_window_view(np.r_[np.full(m - 1, np.inf), c.astype(np.float64)], m).min(1)
+    r[_local_index(owner) < m - 1] = -np.inf
+    return r
+
+
+def hysteresis_alarm(c, owner, on, off, hold):
+    trig = rolling_min(c, owner, hold) >= on
+    out = np.zeros(len(c), bool)
+    state, prev = False, -1
+    cl = c.tolist(); tl = trig.tolist(); ol = owner.tolist()
+    for i in range(len(cl)):
+        if ol[i] != prev:
+            state, prev = False, ol[i]
+        if not state:
+            if tl[i]:
+                state = True
+        elif cl[i] < off:
+            state = False
+        out[i] = state
+    return out
+
+
+def danger_rows(t_end, owner, meta, H):
+    ft = np.array([m["fall_time"] if m["fell"] else np.nan for m in meta])[owner]
+    tau = ft - t_end
+    return np.isfinite(tau) & (tau > 0) & (tau <= H + 1e-9)
+
+
+def choose_imminent(c1, owner, danger, meta, eps, healthy_max, surv_max, hold):
+    """Threshold for the imminent level from a grid, within the false-alarm budgets (validation only)."""
+    r = rolling_min(c1, owner, hold)
+    n = len(meta)
+    mx_d = np.full(n, -np.inf); mx_s = np.full(n, -np.inf)
+    np.maximum.at(mx_d, owner[danger], r[danger])
+    np.maximum.at(mx_s, owner[~danger], r[~danger])
+    healthy = np.array([e for e in eps if meta[e]["n_causes"] == 0], int)
+    surv = np.array([e for e in eps if meta[e]["n_causes"] > 0 and not meta[e]["fell"]], int)
+    fall = np.array([e for e in eps if meta[e]["fell"]], int)
+    curve = []
+    for th in GRID:
+        curve.append({"thr": float(th),
+                      "healthy_alarmed_%": 100 * float(np.mean(mx_s[healthy] >= th)) if len(healthy) else 0.0,
+                      "survivors_alarmed_%": 100 * float(np.mean(mx_s[surv] >= th)) if len(surv) else 0.0,
+                      "fallers_warned_%": 100 * float(np.mean(mx_d[fall] >= th)) if len(fall) else 0.0})
+    ok = [p for p in curve if p["healthy_alarmed_%"] <= 100 * healthy_max and p["survivors_alarmed_%"] <= 100 * surv_max]
+    if ok:
+        best = max(ok, key=lambda p: (p["fallers_warned_%"], -p["survivors_alarmed_%"], p["thr"]))
+        return best["thr"], curve, True
+    return float(GRID[-1]), curve, False
+
+
+def level_summary(alarm, c, t_end, owner, meta, eps, danger):
+    nan = float("nan")
+    rows = {}
+    for e in eps:
+        sel = owner == e
+        a, t, d = alarm[sel], t_end[sel], danger[sel]
+        step = t[1] - t[0] if len(t) > 1 else 0.02
+        on = a & ~np.r_[False, a[:-1]]
+        m = meta[e]
+        after = t >= m["first_cause_time"] if m["n_causes"] > 0 else np.ones(len(t), bool)
+        r = {"false_onsets": int((on & ~d).sum()), "safe_s": float((~d).sum() * step),
+             "any_false": bool((a & ~d).any()),
+             "time_in_alarm": float(a[after].mean()) if after.any() else nan}
+        if m["fell"]:
+            hit = a & d
+            r["warning_s"] = float(m["fall_time"] - t[hit][0]) if hit.any() else nan
+        rows[e] = r
+    fall = [e for e in eps if meta[e]["fell"]]
+    healthy = [e for e in eps if meta[e]["n_causes"] == 0]
+    faulted = [e for e in eps if meta[e]["n_causes"] > 0]
+    surv = [e for e in faulted if not meta[e]["fell"]]
+    w = np.array([rows[e]["warning_s"] for e in fall]) if fall else np.zeros(0)
+
+    def ph(es):
+        s = sum(rows[e]["safe_s"] for e in es)
+        return sum(rows[e]["false_onsets"] for e in es) / (s / 3600) if s > 0 else nan
+    return {"fallers_warned_%": 100 * float(np.isfinite(w).mean()) if len(w) else nan,
+            "warned_>=0.5s_%": 100 * float((w >= 0.5).mean()) if len(w) else nan,
+            "warned_>=1s_%": 100 * float((w >= 1.0).mean()) if len(w) else nan,
+            "warned_>=2s_%": 100 * float((w >= 2.0).mean()) if len(w) else nan,
+            "median_warning_s": float(np.nanmedian(w)) if np.isfinite(w).any() else nan,
+            "healthy_alarmed_%": 100 * float(np.mean([rows[e]["any_false"] for e in healthy])) if healthy else nan,
+            "survivors_alarmed_%": 100 * float(np.mean([rows[e]["any_false"] for e in surv])) if surv else nan,
+            "survivors_time_in_alarm_%": 100 * float(np.nanmean([rows[e]["time_in_alarm"] for e in surv])) if surv else nan,
+            "healthy_time_in_alarm_%": 100 * float(np.nanmean([rows[e]["time_in_alarm"] for e in healthy])) if healthy else nan,
+            "false_alarms_per_hour_healthy": ph(healthy), "false_alarms_per_hour_fault_runs": ph(faulted)}, rows
+
+
+def two_level(C, t_end, owner, meta, eps, box, caution_thr, imm_thr=None,
+              healthy_max=IMM_HEALTHY_MAX, surv_max=IMM_SURV_MAX, hold=HOLD):
+    H = C.shape[1] * box
+    k1 = int(round(IMM_H / box))
+    danger = danger_rows(t_end, owner, meta, H)
+    c3, c1 = C[:, -1], C[:, k1 - 1]
+    out = {"hysteresis_off_factor": HYST, "hold_steps": hold, "imminent_horizon_s": IMM_H,
+           "budgets": {"healthy_max_%": 100 * healthy_max, "survivors_max_%": 100 * surv_max}}
+    if imm_thr is None:
+        imm_thr, curve, met = choose_imminent(c1, owner, danger, meta, eps, healthy_max, surv_max, hold)
+        out["imminent_curve"] = curve
+        out["budget_met"] = met
+        out["imminent_threshold_source"] = "validation (chosen now)"
+    else:
+        out["imminent_threshold_source"] = "validation (saved)"
+    a_c = hysteresis_alarm(c3, owner, caution_thr, HYST * caution_thr, hold)
+    a_i = hysteresis_alarm(c1, owner, imm_thr, HYST * imm_thr, hold)
+    out["caution_threshold"] = float(caution_thr)
+    out["imminent_threshold"] = float(imm_thr)
+    out["caution"], rc = level_summary(a_c, c3, t_end, owner, meta, eps, danger)
+    out["imminent"], ri = level_summary(a_i, c1, t_end, owner, meta, eps, danger)
+    groups = {}
+    for e in eps:
+        m = meta[e]
+        if m["n_causes"] == 0:
+            continue
+        groups.setdefault(m["group"] if m["n_causes"] == 1 else f"mix of {m['n_causes']}", []).append(e)
+    tab = []
+    for g in sorted(groups):
+        es = groups[g]
+        f = [e for e in es if meta[e]["fell"]]; s = [e for e in es if not meta[e]["fell"]]
+        wi = np.array([ri[e]["warning_s"] for e in f])
+        tab.append({"group": g, "fallers": len(f), "survivors": len(s),
+                    "imm_warned_%": 100 * float(np.isfinite(wi).mean()) if len(f) else float("nan"),
+                    "imm_median_warning_s": float(np.nanmedian(wi)) if np.isfinite(wi).any() else float("nan"),
+                    "surv_caution_%": 100 * float(np.mean([rc[e]["any_false"] for e in s])) if s else float("nan"),
+                    "surv_imminent_%": 100 * float(np.mean([ri[e]["any_false"] for e in s])) if s else float("nan")})
+    out["by_cause"] = tab
+    return out
+
+
 def operating_threshold(C, Y):
     """Threshold for the alarm, chosen as max F1 for 'fall within the whole window H'. Use on VALIDATION only."""
     yk = Y
@@ -262,7 +418,7 @@ def pr_curve(score, label, n=200):
     return rec[idx], prec[idx]
 
 
-def full_report(D, Y, ends, owner, ep_start, meta, eps, box, dt, op_thr, min_on=5, op_source="validation"):
+def full_report(D, Y, ends, owner, ep_start, meta, eps, box, dt, op_thr, min_on=5, op_source="validation", imm_thr=None):
     n_box = Y.shape[1]
     H = n_box * box
     C = fall_chance(D)
@@ -281,6 +437,12 @@ def full_report(D, Y, ends, owner, ep_start, meta, eps, box, dt, op_thr, min_on=
             pr[f"{r['h']:g}s"] = {"recall": rr.tolist(), "precision": pp.tolist(), "pos_share": r["pos_share"]}
     rep["by_lead_time"] = rows
     rep["pr_curves"] = pr
+    # same question, but leaving out the moments of fault runs BEFORE their first cause
+    # (a fall soon after a cause can make those moments 'positive', yet nothing can predict them)
+    fc = np.array([m["first_cause_time"] if m["n_causes"] > 0 else -np.inf for m in meta])[owner]
+    after = t_end >= fc
+    rep["after_cause_share_of_rows"] = float(after.mean())
+    rep["by_lead_time_after_cause"] = horizon_rows(C[after], Y[after], box, [h for h in HORIZONS if h <= H + 1e-9])
     cal = {}
     for h in (1.0, H):
         k = int(round(h / box))
@@ -300,6 +462,7 @@ def full_report(D, Y, ends, owner, ep_start, meta, eps, box, dt, op_thr, min_on=
             "fallers_warned_%", "warned_>=1s_%", "median_warning_s", "healthy_with_false_alarm_%",
             "false_alarms_per_hour_healthy", "false_alarms_per_hour_fault_runs")}})
     rep["alarm_hold_sensitivity"] = sens
+    rep["two_level"] = two_level(C, t_end, owner, meta, eps, box, op_thr, imm_thr)
     rep["alarms_at_0.5"] = summarize_alarms(episode_alarms(C[:, -1] >= 0.5, t_end, owner, meta, eps, H, min_on), meta, eps)
 
     def single(m):
@@ -332,6 +495,9 @@ def report_text(rep, title):
          "1) Will it fall within h?  (every step scored; unknown rows left out)",
          table(rep["by_lead_time"], ["h", "pos_share", "auroc", "ap", "best_f1", "best_thr",
                                      "precision@op", "recall@op", "f1@op", "brier"]), "",
+         "1b) The same, leaving out moments of fault runs before their first cause "
+         f"({100 * rep.get('after_cause_share_of_rows', 1):.1f}% of moments kept)",
+         table(rep.get("by_lead_time_after_cause", []), ["h", "pos_share", "auroc", "ap", "best_f1", "brier"]), "",
          "2) Calibration (expected calibration error, lower = more honest chances): "
          + ", ".join(f"{k}: {v['ece']:.4f}" for k, v in rep["calibration"].items()), "",
          "3) Countdown (true time-to-fall vs predicted; 'safe' = chance never reaches 50% in the window)",
@@ -346,6 +512,20 @@ def report_text(rep, title):
     cols = ["group", "episodes", "fell_%", "auroc_1s", f"auroc_{rep['window_s']:g}s", "warned_%", "median_warning_s", "false_alarm_%"]
     for key, name in (("by_cause", "cause"), ("by_n_causes", "number of causes"), ("by_terrain", "terrain"), ("by_onset", "onset")):
         L += [f"5) By {name}", table(rep[key], cols), ""]
+    tl = rep.get("two_level")
+    if tl:
+        b = tl["budgets"]
+        L += [f"6) Two-level alarm (hold {tl['hold_steps']} steps, switches off below {tl['hysteresis_off_factor']} x threshold)",
+              f"   caution  = chance within {rep['window_s']:g} s >= {tl['caution_threshold']:.3f}   (max F1, validation)",
+              f"   imminent = chance within {tl['imminent_horizon_s']:g} s >= {tl['imminent_threshold']:.3f}   "
+              f"({tl['imminent_threshold_source']}; budgets: healthy <= {b['healthy_max_%']:g}%, "
+              f"faulty survivors <= {b['survivors_max_%']:g}%" + ("" if tl.get("budget_met", True) else "  -- BUDGET NOT MET") + ")"]
+        keys = list(tl["caution"].keys())
+        L.append(f"   {'':34s}{'caution':>12s}{'imminent':>12s}")
+        for k in keys:
+            L.append(f"   {k:34s}{_fmt(tl['caution'][k]):>12s}{_fmt(tl['imminent'][k]):>12s}")
+        L += ["", "   by cause:", table(tl["by_cause"], ["group", "fallers", "survivors", "imm_warned_%", "imm_median_warning_s",
+                                                       "surv_caution_%", "surv_imminent_%"]), ""]
     return "\n".join(L)
 
 
@@ -423,6 +603,32 @@ def plots(rep, extra, Y, owner, meta, eps, out_dir, title):
     plt.close(fig)
 
 
+def plot_alarm_curve(rep, out_path, title):
+    tl = rep.get("two_level", {})
+    curve = tl.get("imminent_curve")
+    if not curve:
+        return
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except Exception:
+        return
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4.2))
+    th = [p["thr"] for p in curve]
+    for k, lab in (("fallers_warned_%", "fallers warned"), ("survivors_alarmed_%", "faulty survivors alarmed"),
+                   ("healthy_alarmed_%", "healthy runs alarmed")):
+        ax[0].plot(th, [p[k] for p in curve], label=lab)
+    ax[0].axvline(tl["imminent_threshold"], color="k", ls=":", lw=1, label="chosen")
+    ax[0].set(xlabel="imminent threshold (chance of fall within 1 s)", ylabel="% of runs", title="Imminent level vs threshold")
+    ax[0].legend(fontsize=8)
+    ax[1].plot([p["survivors_alarmed_%"] for p in curve], [p["fallers_warned_%"] for p in curve], ".-")
+    ax[1].axvline(tl["budgets"]["survivors_max_%"], color="r", ls=":", lw=1, label="survivor budget")
+    ax[1].set(xlabel="faulty survivors with an imminent alarm [%]", ylabel="fallers warned [%]", title="Trade-off")
+    ax[1].legend(fontsize=8)
+    fig.suptitle(title); fig.tight_layout(); fig.savefig(out_path, dpi=130); plt.close(fig)
+
+
 # ---------- running a model over every step (torch) ----------
 
 def predict(model, batcher, ends, batch=1024):
@@ -467,20 +673,31 @@ def evaluate_run(run_dir, cache_path, split, device="cuda", alarm_thr=None, tag=
     D = predict(model, batcher, ends)
     Y = cache.Y[ends]
     op_path = os.path.join(run_dir, "operating.json")
+    choose = split == "val" and eval_noise == 0 and alarm_thr is None
+    imm = None
     if alarm_thr is not None:
         thr, src = alarm_thr, "command line"
-    elif split == "val" and eval_noise == 0:
+    elif choose:
         thr, f1 = operating_threshold(fall_chance(D), Y)
-        with open(op_path, "w") as fh:
-            json.dump({"threshold": thr, "rule": "max F1 for 'fall within the whole window', validation split",
-                       "val_f1": f1}, fh, indent=1)
         src = "validation"
     else:
         with open(op_path) as fh:
-            thr = json.load(fh)["threshold"]
+            op = json.load(fh)
+        thr, imm = op["threshold"], op.get("imminent_threshold")
+        if imm is None:
+            raise SystemExit("operating.json has no imminent threshold: score the validation split again first")
         src = "validation (saved)"
     mo = cfg.get("alarm_min_on", 5) if min_on is None else min_on
-    rep, extra = full_report(D, Y, ends, owner, cache.ep_start, cache.meta, eps, cache.box, cache.dt, thr, mo, src)
+    rep, extra = full_report(D, Y, ends, owner, cache.ep_start, cache.meta, eps, cache.box, cache.dt, thr, mo, src, imm)
+    if choose:
+        tl = rep["two_level"]
+        with open(op_path, "w") as fh:
+            json.dump({"threshold": thr, "rule": "max F1 for 'fall within the whole window', validation split",
+                       "val_f1": f1, "imminent_threshold": tl["imminent_threshold"],
+                       "imminent_rule": f"most fallers warned with healthy <= {tl['budgets']['healthy_max_%']:g}% "
+                                        f"and faulty survivors <= {tl['budgets']['survivors_max_%']:g}% alarmed, validation",
+                       "imminent_budget_met": tl.get("budget_met", True),
+                       "hysteresis_off_factor": HYST, "hold_steps": HOLD}, fh, indent=1)
     rep["clipped_share"] = clipped
     rep["eval_noise"] = eval_noise
     tag = tag or (split if eval_noise == 0 else f"{split}_noise{eval_noise:g}")
@@ -491,6 +708,7 @@ def evaluate_run(run_dir, cache_path, split, device="cuda", alarm_thr=None, tag=
     with open(os.path.join(run_dir, f"report_{tag}.txt"), "w") as fh:
         fh.write(txt)
     plots(rep, extra, Y, owner, cache.meta, eps, run_dir, title)
+    plot_alarm_curve(rep, os.path.join(run_dir, f"alarm_levels_{tag}.png"), title)
     if os.path.exists(os.path.join(run_dir, "evaluation.png")):
         os.replace(os.path.join(run_dir, "evaluation.png"), os.path.join(run_dir, f"evaluation_{tag}.png"))
     print(txt)

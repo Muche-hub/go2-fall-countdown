@@ -172,7 +172,7 @@ def fig2(plt):
         ax.set(xlim=(0, 1), ylim=(0, 1), xlabel="Predicted probability", ylabel="Observed frequency",
                title=f"Fall within {k[:-1]} s")
         ax.set_aspect("equal")
-        ax.legend(loc="upper left", fontsize=6.5)
+        ax.legend(loc="lower right", fontsize=6.5)
         panel_label(ax, lab)
     fig.tight_layout(w_pad=2)
     save(fig, "fig2_calibration")
@@ -225,7 +225,7 @@ def fig4(plt):
                 color=col, mec="white", mew=0.8, ls="none", label=f"{name}, chosen threshold (test)")
     bud = load(LSTM0, "val")["two_level"]["budgets"]["survivors_max_%"]
     ax.axvline(bud, color=INK2, ls="--", lw=0.8)
-    ax.text(bud + 1.5, 50, f"survivor budget {bud:g}%", fontsize=6.5, color=INK2, rotation=90, va="center")
+    ax.text(bud + 1.5, 22, f"survivor budget {bud:g}%", fontsize=6.5, color=INK2, rotation=90, va="center")
     ax.set(xlim=(0, 100), ylim=(0, 102), xlabel="Faulty survivors with an imminent alarm [%]",
            ylabel="Falls warned [%]", title="Imminent level: trade-off")
     hd_a, lb_a = ax.get_legend_handles_labels()
@@ -268,7 +268,7 @@ def fig5(plt):
     series = ((LSTM0, C_LSTM, "o", "-", "LSTM, noise-trained"), (LSTM_CLEAN, C_CLEAN, "^", "--", "LSTM, clean-trained"),
               (LR0, C_LR, "s", "-.", NAME_LR))
     for ax, h, lab in ((axs[0], 1.0, "a"), (axs[1], 3.0, "b")):
-        allv = []
+        allv, ends = [], []
         for run, col, mk, ls, name in series:
             ys = []
             for tag in ("test", "test_noise1", "test_noise2"):
@@ -276,15 +276,22 @@ def fig5(plt):
                 ys.append(np.nan if m is None else [r["auroc"] for r in m["by_lead_time"] if abs(r["h"] - h) < 1e-9][0])
             allv += ys
             ax.plot([0, 1, 2], ys, ls=ls, marker=mk, color=col, label=name)
-            if np.isfinite(ys[-1]):
-                ax.annotate(f"{ys[-1]:.3f}", (2, ys[-1]), xytext=(4, 0), textcoords="offset points",
-                            fontsize=6.5, color=INK2, va="center")
+            ends.append((ys[-1], col))
         ax.set(xticks=[0, 1, 2], xticklabels=["none", "x1", "x2"], xlim=(-0.15, 2.45),
                xlabel="Sensor noise at test time", ylabel="AUROC", title=f"Fall within {h:g} s")
         fit_ylim(ax, allv, step=0.02)
+        lo, hi = ax.get_ylim()
+        gap = 0.06 * (hi - lo)                      # keep end labels apart
+        placed = []
+        for y, col in sorted([e for e in ends if np.isfinite(e[0])], key=lambda e: e[0]):
+            yl = y if not placed or y - placed[-1] >= gap else placed[-1] + gap
+            placed.append(yl)
+            ax.annotate(f"{y:.3f}", (2, y), xytext=(2.12, yl), textcoords="data", fontsize=6.5, color=INK2,
+                        va="center", annotation_clip=False)
         panel_label(ax, lab)
-    axs[1].legend(loc="lower left", fontsize=6.5)
-    fig.tight_layout(w_pad=2.5)
+    hd, lb = axs[0].get_legend_handles_labels()
+    fig.legend(hd, lb, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.02), fontsize=6.8)
+    fig.tight_layout(w_pad=2.5, rect=(0, 0.1, 1, 1))
     save(fig, "fig5_robustness")
 
 
@@ -341,7 +348,8 @@ def fig6(plt):
         if m["fell"]:
             ax.axvline(m["fall_time"], color="#d03b3b", lw=1.3, label="Fall")
         ax.set(ylim=(0, 1.0), xlim=(x0, t[-1] + 0.05), xlabel="Time [s]",
-               title=f"{name}\n({nice_group(m['group'])}, {m['terrain'].replace('_', ' ')})")
+               title=f"{name}\n(" + (f"{nice_group(m['group'])}, " if m["n_causes"] > 0 else "") +
+               f"{m['terrain'].replace('_', ' ')})")
         if lab in "ac":
             ax.set_ylabel("Probability")
         panel_label(ax, lab)
@@ -361,7 +369,8 @@ def fig7(plt):
              "by_terrain": ["flat", "rough", "slope_up", "slope_down", "stairs_up", "stairs_down"],
              "by_onset": ["gradual", "sudden"]}
     names = {"mix of 2": "2 causes", "mix of 3": "3 causes", "mix of 5": "all 5 causes", "weak_motor": "weak motor"}
-    fig, axs = plt.subplots(1, 3, figsize=(DOUBLE_W, 2.6), gridspec_kw={"width_ratios": [8, 6, 2.6]}, sharey=False)
+    fig, axs = plt.subplots(1, 3, figsize=(DOUBLE_W, 2.8), gridspec_kw={"width_ratios": [8, 6, 2.6]}, sharey=False)
+    every = []
     for ax, key, title, lab in ((axs[0], "by_cause", "By cause", "a"), (axs[1], "by_terrain", "By terrain", "b"),
                                 (axs[2], "by_onset", "By onset", "c")):
         groups = order[key]
@@ -371,6 +380,7 @@ def fig7(plt):
             v = np.array([[next((r["auroc_1s"] for r in m[key] if r["group"] == g), np.nan) for g in groups] for m in ms])
             mu, sd = np.nanmean(v, 0), np.nanstd(v, 0, ddof=1)
             allv += list(mu - sd) + list(mu + sd)
+            every += list(mu - sd) + list(mu + sd)
             ax.errorbar(x + dx, mu, yerr=sd, fmt=mk, color=col, ms=4,
                         elinewidth=0.8, capsize=1.5, label=name)
         ax.set_xticks(x)
@@ -379,16 +389,12 @@ def fig7(plt):
         ax.set_ylim(0.65, 1.0)
         ax.grid(axis="x", visible=False)
         panel_label(ax, lab)
-    lo = min(a.get_ylim()[0] for a in axs)
-    vals = []
     for a in axs:
-        for ln in a.lines:
-            vals += list(np.asarray(ln.get_ydata(), float))
-    for a in axs:
-        fit_ylim(a, vals, step=0.05)
+        fit_ylim(a, every, step=0.05)
     axs[0].set_ylabel("AUROC, fall within 1 s")
-    axs[0].legend(loc="lower left")
-    fig.tight_layout(w_pad=1.2)
+    hd, lb = axs[0].get_legend_handles_labels()
+    fig.legend(hd, lb, loc="lower center", ncol=2, bbox_to_anchor=(0.5, -0.02))
+    fig.tight_layout(w_pad=1.2, rect=(0, 0.07, 1, 1))
     save(fig, "fig7_subgroups")
 
 
@@ -432,8 +438,16 @@ def latex_table():
              r"\begin{tabular}{lcc}", r"\toprule", r"Metric & LSTM & Logistic regression \\", r"\midrule"]
     for k in keep:
         if k in by:
-            n = k.replace("%", r"\%").replace(">=", r"$\geq$")
-            a, b = by[k]["LSTM"].replace("±", r"$\pm$"), by[k]["LogReg"].replace("±", r"$\pm$")
+            n = (k.replace("(after cause)", "(after fault onset)").replace("countdown", "Countdown")
+                 .replace("%", r"\%").replace(">=", r"$\geq$"))
+
+            def cell(txt, pct=("%" in k)):
+                try:
+                    mu, sd = [float(x) for x in txt.split("±")]
+                except ValueError:
+                    return txt
+                return (f"{mu:.1f} $\\pm$ {sd:.1f}" if pct else f"{mu:.3f} $\\pm$ {sd:.3f}")
+            a, b = cell(by[k]["LSTM"]), cell(by[k]["LogReg"])
             lines.append(f"{n} & {a} & {b} \\\\")
             if k in ("AUROC 3 s (after cause)", "countdown MAE [s]", "Caution: faulty survivors alarmed [%]"):
                 lines.append(r"\midrule")

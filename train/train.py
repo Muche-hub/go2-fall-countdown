@@ -64,7 +64,7 @@ def mean_loss(model, batcher, ends, size):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", choices=["lstm", "logreg"], required=True)
+    ap.add_argument("--model", choices=["lstm", "logreg", "mlp", "tcn", "tilt"], required=True)
     ap.add_argument("--cache", default=f"{ROOT}/data/full_cache")
     ap.add_argument("--labels", default="full_labels", help="full_labels (3 s) or full_labels_5s (5 s)")
     ap.add_argument("--win", type=int, default=100, help="input window in steps (100 = 2 s)")
@@ -129,7 +129,9 @@ def main():
 
     # ---- model ----
     model = build_model(a.model, len(cache.signals), cache.n_box, a).to(dev)
-    if a.model == "logreg":
+    if hasattr(model, "in_mean"):                                        # tilt rule: physical units back
+        model.in_mean.copy_(torch.from_numpy(mean)); model.in_std.copy_(torch.from_numpy(std))
+    if hasattr(model, "fit_feature_standardizer"):
         model.fit_feature_standardizer(batcher.get(e)[0] for e in batches(tr_ends0, 8192))   # TRAIN windows only
     init_output_bias(model, rate)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)

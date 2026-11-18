@@ -36,7 +36,7 @@ GROUPS = {   # name -> runs (seed 0 first). Baselines from step 2 are added here
     "LogReg": ["tune/logreg"] + [f"seeds/logreg_s{s}" for s in range(1, 5)],
     "MLP": [f"baselines/mlp_s{s}" for s in range(5)],
     "TCN": [f"baselines/tcn_s{s}" for s in range(5)],
-    "Threshold rule": ["baselines/threshold"],
+    "Tilt rule": [f"baselines/tilt_s{s}" for s in range(5)],
 }
 REF = "LSTM"
 HS = [0.5, 1.0, 2.0, 3.0]

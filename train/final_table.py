@@ -17,7 +17,10 @@ import numpy as np
 
 R = os.path.expanduser("~/go2_fall_countdown/results")
 RUNS = {"LSTM": ["tune/h64_d03_wd1e-3_n1"] + [f"seeds/lstm_s{s}" for s in range(1, 5)],
-        "LogReg": ["tune/logreg"] + [f"seeds/logreg_s{s}" for s in range(1, 5)]}
+        "LogReg": ["tune/logreg"] + [f"seeds/logreg_s{s}" for s in range(1, 5)],
+        "MLP": [f"baselines/mlp_s{s}" for s in range(5)],
+        "TCN": [f"baselines/tcn_s{s}" for s in range(5)],
+        "Tilt rule": [f"baselines/tilt_s{s}" for s in range(5)]}
 
 
 def lead(rows, h, k):
@@ -70,7 +73,7 @@ def main():
             table[model] = {k: np.array([v[k] for v in vals], float) for k in vals[0]}
             table[model]["_n"] = len(vals)
     if missing:
-        print("missing (not scored yet):"); [print("  ", p) for p in missing]
+        print(f"missing (not scored yet): {len(missing)} run(s)")
     if not table:
         return
     models = list(table)
@@ -81,13 +84,13 @@ def main():
         if not len(x):
             return "nan"
         mu, sd = x.mean(), x.std(ddof=1) if len(x) > 1 else 0.0
-        return f"{mu:.3f} ± {sd:.3f}" if abs(mu) < 10 else f"{mu:.1f} ± {sd:.1f}"
+        return f"{mu:.3f}±{sd:.3f}" if abs(mu) < 10 else f"{mu:.1f}±{sd:.1f}"
     w = max(len(k) for k in keys)
     print(f"\n{a.split} split, mean ± spread over seeds  (" + ", ".join(f"{m}: {table[m]['_n']} seeds" for m in models) + ")")
-    print(f"{'':{w}s}  " + "  ".join(f"{m:>17s}" for m in models))
+    print(f"{'':{w}s}  " + "  ".join(f"{m:>13s}" for m in models))
     rows = []
     for k in keys:
-        print(f"{k:{w}s}  " + "  ".join(f"{f(table[m][k]):>17s}" for m in models))
+        print(f"{k:{w}s}  " + "  ".join(f"{f(table[m][k]):>13s}" for m in models))
         rows.append({"metric": k, **{m: f(table[m][k]) for m in models}})
     out = os.path.join(R, f"final_{a.split}.csv")
     with open(out, "w", newline="") as fh:

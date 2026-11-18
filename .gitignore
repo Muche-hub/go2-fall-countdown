@@ -1,0 +1,10 @@
+# data and big files stay on this computer only
+data/
+checkpoint/
+old_data_report/
+results/
+*.npz
+*.pt
+*.png
+__pycache__/
+*.pyc

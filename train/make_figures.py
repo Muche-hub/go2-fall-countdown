@@ -162,19 +162,23 @@ def fig1(plt):
 
 def fig2(plt):
     L, R = load(LSTM0, "test"), load(LR0, "test")
-    fig, axs = plt.subplots(1, 2, figsize=(DOUBLE_W * 0.72, 2.5))
+    fig, axs = plt.subplots(1, 2, figsize=(DOUBLE_W * 0.72, 2.75))
     for ax, k, lab in ((axs[0], "1s", "a"), (axs[1], "3s", "b")):
-        ax.plot([0, 1], [0, 1], ":", color=INK2, lw=1, label="Perfect calibration")
+        ax.plot([0, 1], [0, 1], ":", color=INK2, lw=1)
         for m, col, mk, name in ((L, C_LSTM, "o", NAME_LSTM), (R, C_LR, "s", NAME_LR)):
             b = [x for x in m["calibration"][k]["bins"] if x["n"] >= 200]
-            ax.plot([x["pred"] for x in b], [x["observed"] for x in b], marker=mk, color=col,
-                    label=f"{name} (ECE {m['calibration'][k]['ece']:.3f})")
+            ax.plot([x["pred"] for x in b], [x["observed"] for x in b], marker=mk, color=col)
         ax.set(xlim=(0, 1), ylim=(0, 1), xlabel="Predicted probability", ylabel="Observed frequency",
                title=f"Fall within {k[:-1]} s")
         ax.set_aspect("equal")
-        ax.legend(loc="lower right", fontsize=6.5)
+        ax.legend(loc="upper left", fontsize=6.5, handlelength=0, handletextpad=0,
+                  labels=[f"ECE: LSTM {L['calibration'][k]['ece']:.3f}, LR {R['calibration'][k]['ece']:.3f}"],
+                  handles=[plt.Line2D([], [], ls="none")])
         panel_label(ax, lab)
-    fig.tight_layout(w_pad=2)
+    hd = [plt.Line2D([], [], color=INK2, ls=":", lw=1), plt.Line2D([], [], color=C_LSTM, marker="o"),
+          plt.Line2D([], [], color=C_LR, marker="s")]
+    fig.legend(hd, ["Perfect calibration", NAME_LSTM, NAME_LR], loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.02))
+    fig.tight_layout(w_pad=2, rect=(0, 0.08, 1, 1))
     save(fig, "fig2_calibration")
 
 
@@ -225,7 +229,7 @@ def fig4(plt):
                 color=col, mec="white", mew=0.8, ls="none", label=f"{name}, chosen threshold (test)")
     bud = load(LSTM0, "val")["two_level"]["budgets"]["survivors_max_%"]
     ax.axvline(bud, color=INK2, ls="--", lw=0.8)
-    ax.text(bud + 1.5, 22, f"survivor budget {bud:g}%", fontsize=6.5, color=INK2, rotation=90, va="center")
+    ax.text(bud + 1.5, 8, f"survivor budget ({bud:g}%)", fontsize=6.5, color=INK2, ha="left", va="center")
     ax.set(xlim=(0, 100), ylim=(0, 102), xlabel="Faulty survivors with an imminent alarm [%]",
            ylabel="Falls warned [%]", title="Imminent level: trade-off")
     hd_a, lb_a = ax.get_legend_handles_labels()

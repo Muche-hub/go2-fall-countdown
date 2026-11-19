@@ -64,7 +64,7 @@ def _box(spec, name, cx, cy, hx, hy, top):
                             pos=[cx, cy, top / 2.0], rgba=[0.55, 0.55, 0.6, 1.0])
 
 
-def build_model(scene, terrain, terrain_seed=0):
+def build_model(scene, terrain, terrain_seed=0, look="plain"):
     """Returns (model, ground height under the start point). Our terrain geoms are named 'terr*'; every other
     non-plane world geom from Unitree's scene (bumps + 15 cm staircase) is switched off afterwards."""
     assert terrain in TERRAINS, f"terrain must be one of {TERRAINS}"
@@ -104,7 +104,18 @@ def build_model(scene, terrain, terrain_seed=0):
                                        pos=[0.0, 0.0, lo], rgba=[0.5, 0.55, 0.5, 1.0])
         geom.hfieldname = "terr_hf"
         ground0 = float(H[n // 2, n // 2])
+    if look == "real":
+        try:
+            _dress(spec, terrain)
+        except Exception as ex:                          # the look is optional: fall back to the plain one
+            print(f"note: real-world look not available ({type(ex).__name__}: {ex}); using the plain look")
+            look = "plain"
     m = spec.compile()
+    if look == "real":
+        m.vis.quality.shadowsize = 8192
+        m.vis.headlight.ambient[:] = [0.32, 0.32, 0.34]
+        m.vis.headlight.diffuse[:] = [0.35, 0.35, 0.35]
+        m.vis.headlight.specular[:] = [0.05, 0.05, 0.05]
     if hdata is not None:
         m.hfield_data[:] = hdata.ravel()
     if terrain != "unitree":
@@ -118,6 +129,93 @@ def build_model(scene, terrain, terrain_seed=0):
     return m, ground0
 
 
+# ---------------- "real-world" look for videos only (visual: textures, sky, light; physics unchanged) ----------------
+TEX_DIR = os.path.join(HERE, "textures")
+
+
+def _value_noise(n, cells, rng):
+    """smooth random field in [0, 1] (bilinear value noise), n x n pixels, `cells` random values per side."""
+    g = rng.random((cells + 1, cells + 1))
+    x = np.linspace(0, cells, n, endpoint=False)
+    i = x.astype(int); f = x - i
+    f = f * f * (3 - 2 * f)
+    a = g[i][:, i] * (1 - f)[None, :] + g[i][:, i + 1] * f[None, :]
+    b = g[i + 1][:, i] * (1 - f)[None, :] + g[i + 1][:, i + 1] * f[None, :]
+    return a * (1 - f)[:, None] + b * f[:, None]
+
+
+def make_textures(n=512):
+    """writes tileable-enough PNG textures: concrete paving, concrete steps, dirt/gravel, grass."""
+    import matplotlib.image as mpimg
+    os.makedirs(TEX_DIR, exist_ok=True)
+    rng = np.random.default_rng(3)
+    fbm = lambda: sum(_value_noise(n, c, rng) * w for c, w in ((4, 0.5), (16, 0.3), (64, 0.2)))
+    speck = lambda: rng.random((n, n))
+
+    def save(name, base, var, extra=None):
+        v = fbm()[..., None]
+        img = np.clip(np.asarray(base)[None, None, :] + (v - 0.5) * np.asarray(var)[None, None, :]
+                      + (speck()[..., None] - 0.5) * 0.04, 0, 1)
+        if extra is not None:
+            img = extra(img)
+        mpimg.imsave(os.path.join(TEX_DIR, f"{name}.png"), (np.clip(img, 0, 1) * 255).astype(np.uint8))
+
+    def joints(img):                                    # paving slabs: darker grout every 128 px
+        img = img.copy(); k = np.arange(n)
+        line = ((k % 128) < 3)
+        img[line, :, :] *= 0.72; img[:, line, :] *= 0.72
+        return img
+
+    def pebbles(img):
+        img = img.copy(); m = speck() > 0.985
+        img[m] = img[m] * 0.55 + 0.15
+        return img
+
+    def blades(img):
+        img = img.copy(); m = speck() > 0.93
+        img[m] = img[m] * np.array([0.7, 0.85, 0.6])
+        return img
+
+    save("paving", [0.60, 0.60, 0.58], [0.18, 0.18, 0.17], joints)
+    save("steps", [0.70, 0.69, 0.66], [0.12, 0.12, 0.11])
+    save("dirt", [0.46, 0.39, 0.31], [0.30, 0.26, 0.22], pebbles)
+    save("grass", [0.32, 0.44, 0.22], [0.16, 0.20, 0.12], blades)
+
+
+def _dress(spec, terrain):
+    if not os.path.exists(os.path.join(TEX_DIR, "grass.png")):
+        make_textures()
+    T = mujoco.mjtTexture
+    for name, rep in (("paving", 0.5), ("steps", 1.5), ("dirt", 0.6), ("grass", 0.5)):
+        spec.add_texture(name=f"real_{name}", type=T.mjTEXTURE_2D, file=os.path.join(TEX_DIR, f"{name}.png"))
+        mat = spec.add_material(name=f"real_{name}", texrepeat=[rep, rep], texuniform=True, reflectance=0.0)
+        mat.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = f"real_{name}"
+    ground = {"flat": "paving", "rough": "dirt", "slope_up": "grass", "slope_down": "grass",
+              "stairs_up": "paving", "stairs_down": "paving"}.get(terrain, "paving")
+    for gm in (spec.worldbody.geoms if hasattr(spec.worldbody, "geoms") else spec.geoms):
+        nm = gm.name or ""
+        if gm.type == mujoco.mjtGeom.mjGEOM_PLANE:
+            gm.material = f"real_{ground}"; gm.rgba = [1, 1, 1, 1]
+        elif nm.startswith("terr_hf"):
+            gm.material = f"real_{ground}"; gm.rgba = [1, 1, 1, 1]
+        elif nm.startswith("terr_s"):
+            k = int(nm.split("_")[1][1:])
+            shade = 0.93 + 0.07 * (k % 2)                # alternate step shade a little, like real stair nosing
+            gm.material = "real_steps"; gm.rgba = [shade, shade, shade, 1]
+    for tx in spec.textures:                            # light daytime sky instead of the dark gradient
+        if tx.type == T.mjTEXTURE_SKYBOX:
+            tx.builtin = mujoco.mjtBuiltin.mjBUILTIN_GRADIENT
+            tx.rgb1 = [0.55, 0.72, 0.92]; tx.rgb2 = [0.95, 0.96, 0.98]
+    base = spec.body("base_link") if hasattr(spec, "body") else spec.find_body("base_link")   # a "sun" following the robot
+    lt = base.add_light(name="sun", pos=[1.5, 1.0, 5.0], dir=[-0.3, -0.2, -1.0], castshadow=True,
+                        diffuse=[0.75, 0.72, 0.66], specular=[0.15, 0.15, 0.15])
+    lt.mode = mujoco.mjtCamLight.mjCAMLIGHT_TRACK
+    try:
+        lt.type = mujoco.mjtLightType.mjLIGHT_DIRECTIONAL
+    except Exception:
+        lt.directional = True
+
+
 def wrap(a):
     return (a + np.pi) % (2 * np.pi) - np.pi
 
@@ -125,14 +223,14 @@ def wrap(a):
 class Go2Sim:
     def __init__(self, seed=0, scene=SCENE, isaac_joint_params=True, obs_noise=True,
                  cone="elliptic", impratio=100.0, integrator="implicitfast", substeps=1,
-                 motor_dt=PHYS_DT, contact_tc=None, lag_range=(0, 0), terrain="flat", terrain_seed=0):
+                 motor_dt=PHYS_DT, contact_tc=None, lag_range=(0, 0), terrain="flat", terrain_seed=0, look="plain"):
         """Contact / integrator settings: chosen from HEALTHY walking only (compare_physics.py), before any
         faults or predictor scoring. substeps: MuJoCo steps per 5 ms motor update (torque held constant).
         terrain: Unitree's scene.xml has two 8 cm bumps (x = 1.2, 1.6 m) and a 15 cm staircase (x = 2.1-3.7 m)
         right in front of the start point. They are always switched off (no contact, invisible); the Unitree file
         itself is not changed. Our own terrain (same shapes as the Isaac recorder) is added instead:
         flat, rough, slope_up, slope_down, stairs_up, stairs_down. terrain="unitree" keeps Unitree's obstacles."""
-        self.m, self.ground0 = build_model(scene, terrain, terrain_seed)
+        self.m, self.ground0 = build_model(scene, terrain, terrain_seed, look=look)   # look: visual only
         self.terrain = terrain
         self.substeps = int(substeps)
         self.motor_dt = float(motor_dt)                       # how often the motor model (PD + limits) updates

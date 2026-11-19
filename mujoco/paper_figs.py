@@ -148,16 +148,17 @@ def fig_anatomy(a):
         cand = []
         for i, m in enumerate(meta):
             fct = float(m["first_cause_time"]) if m["first_cause_time"] not in ("", "nan") else np.nan
-            if not (m["fell"] == 1 and m["n_causes"] == 1 and m["group"] in ("slip", "weak_motor")
+            if not (m["fell"] == 1 and m["n_causes"] == 1 and m["group"] in ("slip", "weak_motor", "delay")
                     and reason.get(m["file"]) == "tilt" and m["terrain"] in ("flat", "rough")):
                 continue
-            if not (m["fall_time"] >= 4.5 and 1.0 <= m["fall_time"] - fct <= 4.0):
+            if not (m["fall_time"] >= 3.5 and 0.8 <= m["fall_time"] - fct <= 5.0):
                 continue
             cand.append(i)
         if not cand:
             raise RuntimeError("no suitable episode found; give one with --episode")
+        print(f"  candidate falls for the example (single cause slip / weak motor / delay, tipping, flat or rough ground): {len(cand)}")
         rng = np.random.default_rng(0)
-        cand = sorted(rng.choice(cand, min(60, len(cand)), replace=False).tolist())
+        cand = sorted(rng.choice(cand, min(80, len(cand)), replace=False).tolist())
         leads = []
         for i in cand:
             s, L = int(ep[i]), int(ep[i + 1] - ep[i])

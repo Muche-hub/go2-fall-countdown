@@ -31,26 +31,42 @@ ROOT = os.path.expanduser("~/go2_fall_countdown")
 RES = f"{ROOT}/results"
 CACHE, LABELS, SPLIT = f"{ROOT}/data/locked_cache", "locked_labels", "test"
 STRIDE = 5
-GROUPS = {   # name -> runs (seed 0 first). Baselines from step 2 are added here when they exist.
-    "LSTM": ["tune/h64_d03_wd1e-3_n1"] + [f"seeds/lstm_s{s}" for s in range(1, 5)],
-    "LogReg": ["tune/logreg"] + [f"seeds/logreg_s{s}" for s in range(1, 5)],
-    "MLP": [f"baselines/mlp_s{s}" for s in range(5)],
-    "TCN": [f"baselines/tcn_s{s}" for s in range(5)],
-    "Tilt rule": [f"baselines/tilt_s{s}" for s in range(5)],
+SETS = {
+    # main table: models as chosen (neural nets trained with noise), clean test data
+    "main": {"LSTM": ["tune/h64_d03_wd1e-3_n1"] + [f"seeds/lstm_s{s}" for s in range(1, 5)],
+             "LogReg": ["tune/logreg"] + [f"seeds/logreg_s{s}" for s in range(1, 5)],
+             "MLP": [f"baselines/mlp_s{s}" for s in range(5)],
+             "TCN": [f"baselines/tcn_s{s}" for s in range(5)],
+             "Tilt rule": [f"baselines/tilt_s{s}" for s in range(5)]},
+    # matched condition 1: every model trained WITHOUT noise, tested on clean data
+    "clean": {"LSTM": ["tune/h64_d03_wd1e-3"] + [f"fair/lstm_clean_s{s}" for s in range(1, 5)],
+              "LogReg": ["tune/logreg"] + [f"seeds/logreg_s{s}" for s in range(1, 5)],
+              "MLP": [f"fair/mlp_clean_s{s}" for s in range(5)],
+              "TCN": [f"fair/tcn_clean_s{s}" for s in range(5)],
+              "Tilt rule": [f"baselines/tilt_s{s}" for s in range(5)]},
+    # matched condition 2: every model trained WITH noise, tested with the same noise (use --corrupt noise=1)
+    "noisy": {"LSTM": ["tune/h64_d03_wd1e-3_n1"] + [f"seeds/lstm_s{s}" for s in range(1, 5)],
+              "LogReg": [f"fair/logreg_noise_s{s}" for s in range(5)],
+              "MLP": [f"baselines/mlp_s{s}" for s in range(5)],
+              "TCN": [f"baselines/tcn_s{s}" for s in range(5)],
+              "Tilt rule": [f"fair/tilt_noise_s{s}" for s in range(5)]},
 }
+GROUPS = SETS["main"]
+CORRUPT = None          # e.g. "noise=1": the same corrupted test data (fixed seed) for every model
 REF = "LSTM"
 HS = [0.5, 1.0, 2.0, 3.0]
 
 
 def predict_cached(run):
     """Chance-of-fall curves C (N, n_box) on every 5th scored step of the locked set, cached on disk."""
-    path = os.path.join(RES, run, f"pred_{SPLIT}_s{STRIDE}.npz")
+    suffix = "" if not CORRUPT else "_" + CORRUPT.replace("=", "").replace(",", "_").replace(".", "p")
+    path = os.path.join(RES, run, f"pred_{SPLIT}_s{STRIDE}{suffix}.npz")
     if os.path.exists(path):
         z = np.load(path)
         return {k: z[k] for k in z.files}
     import argparse as ap_
     import torch
-    from data import Cache, WindowBatcher, select_signals, standardize, window_ends
+    from data import Cache, WindowBatcher, corrupt, parse_spec, select_signals, standardize, window_ends
     from models import build_model
     rd = os.path.join(RES, run)
     cfg = json.load(open(os.path.join(rd, "config.json")))
@@ -61,7 +77,8 @@ def predict_cached(run):
     model.load_state_dict(ck["model"])
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(dev)
-    Z, _ = standardize(cache.X, np.array(ck["mean"], np.float32), np.array(ck["std"], np.float32))
+    X = cache.X if not CORRUPT else corrupt(cache.X, cache.ep_start, cache.signals, parse_spec(CORRUPT), seed=0)
+    Z, _ = standardize(X, np.array(ck["mean"], np.float32), np.array(ck["std"], np.float32))
     b = WindowBatcher(Z, cache.Y, cfg["win"], dev, dev)
     eps = cache.episodes(SPLIT)
     ends, owner = window_ends(cache, eps, cfg["win"], stride=1, first=cfg.get("score_from_step", 0))
@@ -165,13 +182,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--boot", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--set", default="main", choices=list(SETS), help="which group of models")
+    ap.add_argument("--corrupt", default=None, help="score on corrupted test data, e.g. noise=1")
     a = ap.parse_args()
+    global GROUPS, CORRUPT
+    GROUPS, CORRUPT = SETS[a.set], a.corrupt
+    out_name = "stats_test" if a.set == "main" and not a.corrupt else f"stats_test_{a.set}" + (f"_{a.corrupt.replace('=', '')}" if a.corrupt else "")
     meta = episode_meta()
 
     groups = {}
     for g, runs in GROUPS.items():
-        have = [r for r in runs if os.path.exists(os.path.join(RES, r, "best.pt"))
-                or os.path.exists(os.path.join(RES, r, f"pred_{SPLIT}_s{STRIDE}.npz"))]
+        have = [r for r in runs if os.path.exists(os.path.join(RES, r, "best.pt"))]
         if have:
             print(f"{g}: {len(have)} run(s)")
             groups[g] = [predict_cached(r) for r in have]
@@ -234,14 +255,16 @@ def main():
                     d["p_two_sided"] = float(min(1.0, 2 * min((diff <= 0).mean(), (diff >= 0).mean())))
             out["groups"][g][k] = d
             rows_csv.append({"model": g, "metric": k, **{x: (json.dumps(y) if isinstance(y, list) else y) for x, y in d.items()}})
-    with open(os.path.join(RES, "stats_test.json"), "w") as fh:
+    out["set"], out["corrupt"] = a.set, a.corrupt
+    with open(os.path.join(RES, out_name + ".json"), "w") as fh:
         json.dump(out, fh, indent=1)
-    with open(os.path.join(RES, "stats_test.csv"), "w", newline="") as fh:
+    with open(os.path.join(RES, out_name + ".csv"), "w", newline="") as fh:
         fields = ["model", "metric", "mean", "seed_sd", "ci95", "diff_vs_LSTM", "diff_ci95", "p_two_sided"]
         w = csv.DictWriter(fh, fieldnames=fields); w.writeheader(); w.writerows(rows_csv)
 
     # print
-    print(f"\nlocked test: {len(eps)} episodes, every {STRIDE}th step, {a.boot} bootstrap resamples of episodes")
+    print(f"\nlocked test: {len(eps)} episodes, every {STRIDE}th step, {a.boot} bootstrap resamples of episodes"
+          f"   [model set: {a.set}; test data: {a.corrupt or 'clean'}]")
     for k in keys + ["C-index", "Integrated Brier"]:
         print(f"\n{k}")
         for g in groups:
@@ -253,7 +276,7 @@ def main():
                 p = d["p_two_sided"]
                 s += f"   LSTM - {g}: {d['diff_vs_LSTM']:+.3f} [{d['diff_ci95'][0]:+.3f}, {d['diff_ci95'][1]:+.3f}]  p {'< ' + str(round(2 / a.boot, 3)) if p == 0 else '= ' + format(p, '.3f')}"
             print(s)
-    print(f"\nsaved {RES}/stats_test.json and stats_test.csv")
+    print(f"\nsaved {RES}/{out_name}.json and .csv")
 
 
 if __name__ == "__main__":

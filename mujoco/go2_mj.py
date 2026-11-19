@@ -51,6 +51,73 @@ class Policy:
         return x
 
 
+# ---------------- terrains (same shapes as the Isaac recorder: record_countdown.py make()) ----------------
+TERRAINS = ("flat", "rough", "slope_up", "slope_down", "stairs_up", "stairs_down", "unitree")
+SLOPE, STEP_H, STEP_W = 0.25, 0.08, 0.31          # Isaac: --slope 0.25 (about 14 deg), --step 0.08, step width 0.31
+STAIR_PLATFORM, SLOPE_PLATFORM = 3.0, 2.0          # Isaac platform widths [m]
+N_STEPS, OUTER = 37, 13.0                          # stairs fill the whole 26 m tile like Isaac (37 x 0.31 m = 11.5 m)
+HF_HALF, HF_RES = 13.0, 0.1                        # height field: 26 m tile (Isaac --tile 26), 0.1 m cells (Isaac)
+
+
+def _box(spec, name, cx, cy, hx, hy, top):
+    spec.worldbody.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_BOX, size=[hx, hy, top / 2.0],
+                            pos=[cx, cy, top / 2.0], rgba=[0.55, 0.55, 0.6, 1.0])
+
+
+def build_model(scene, terrain, terrain_seed=0):
+    """Returns (model, ground height under the start point). Our terrain geoms are named 'terr*'; every other
+    non-plane world geom from Unitree's scene (bumps + 15 cm staircase) is switched off afterwards."""
+    assert terrain in TERRAINS, f"terrain must be one of {TERRAINS}"
+    spec = mujoco.MjSpec.from_file(scene)
+    ground0, hdata = 0.0, None
+    a0 = STAIR_PLATFORM / 2.0
+    if terrain == "stairs_down":                   # pyramid: start on the top platform, walk DOWN
+        for i in range(1, N_STEPS + 1):
+            b = a0 + (N_STEPS - i) * STEP_W
+            _box(spec, f"terr_s{i}", 0.0, 0.0, b, b, i * STEP_H)
+        ground0 = N_STEPS * STEP_H
+    elif terrain == "stairs_up":                   # inverted pyramid: start in the pit, walk UP
+        for i in range(1, N_STEPS + 1):
+            a = a0 + (i - 1) * STEP_W
+            w, c, top = (OUTER - a) / 2.0, (OUTER + a) / 2.0, i * STEP_H
+            _box(spec, f"terr_s{i}_px", +c, 0.0, w, OUTER, top)
+            _box(spec, f"terr_s{i}_nx", -c, 0.0, w, OUTER, top)
+            _box(spec, f"terr_s{i}_py", 0.0, +c, a, w, top)
+            _box(spec, f"terr_s{i}_ny", 0.0, -c, a, w, top)
+    elif terrain in ("slope_up", "slope_down", "rough"):
+        n = int(round(2 * HF_HALF / HF_RES)) + 1
+        x = np.linspace(-HF_HALF, HF_HALF, n)
+        X, Y = np.meshgrid(x, x)
+        r = np.maximum(np.abs(X), np.abs(Y))
+        run = np.clip(r - SLOPE_PLATFORM / 2.0, 0.0, HF_HALF - 0.25 - SLOPE_PLATFORM / 2.0)
+        if terrain == "slope_up":
+            H = SLOPE * run
+        elif terrain == "slope_down":
+            H = SLOPE * (run.max() - run)
+        else:                                      # Isaac HfRandomUniform: 0.01-0.06 m in 0.01 m steps
+            H = np.random.default_rng(terrain_seed).integers(1, 7, size=X.shape) * 0.01
+        lo, hi = float(H.min()), float(H.max())
+        hdata = ((H - lo) / (hi - lo)).astype(np.float32)
+        hf = spec.add_hfield(name="terr_hf", size=[HF_HALF, HF_HALF, hi - lo, 0.1], nrow=n, ncol=n)
+        hf.userdata = hdata.ravel().tolist()        # MuJoCo needs the heights at compile time (or a file)
+        geom = spec.worldbody.add_geom(name="terr_hfgeom", type=mujoco.mjtGeom.mjGEOM_HFIELD,
+                                       pos=[0.0, 0.0, lo], rgba=[0.5, 0.55, 0.5, 1.0])
+        geom.hfieldname = "terr_hf"
+        ground0 = float(H[n // 2, n // 2])
+    m = spec.compile()
+    if hdata is not None:
+        m.hfield_data[:] = hdata.ravel()
+    if terrain != "unitree":
+        for gi in np.where(m.geom_bodyid == 0)[0]:
+            nm = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_GEOM, int(gi)) or ""
+            if m.geom_type[gi] != mujoco.mjtGeom.mjGEOM_PLANE and not nm.startswith("terr"):
+                m.geom_contype[gi] = 0
+                m.geom_conaffinity[gi] = 0
+                m.geom_rgba[gi, 3] = 0.0
+                m.geom_group[gi] = 3                 # hidden group (also skipped by our ground-height rays)
+    return m, ground0
+
+
 def wrap(a):
     return (a + np.pi) % (2 * np.pi) - np.pi
 
@@ -58,20 +125,15 @@ def wrap(a):
 class Go2Sim:
     def __init__(self, seed=0, scene=SCENE, isaac_joint_params=True, obs_noise=True,
                  cone="elliptic", impratio=100.0, integrator="implicitfast", substeps=1,
-                 motor_dt=PHYS_DT, contact_tc=None, lag_range=(0, 0), terrain="flat"):
+                 motor_dt=PHYS_DT, contact_tc=None, lag_range=(0, 0), terrain="flat", terrain_seed=0):
         """Contact / integrator settings: chosen from HEALTHY walking only (compare_physics.py), before any
         faults or predictor scoring. substeps: MuJoCo steps per 5 ms motor update (torque held constant).
-        terrain="flat": Unitree's scene.xml has two 8 cm bumps (x = 1.2, 1.6 m) and a staircase (x = 2.1-3.7 m)
-        right in front of the start point. They are switched off here (no contact, invisible) so only the floor
-        plane is left; the Unitree file itself is not changed. terrain="unitree" keeps them."""
-        self.m = mujoco.MjModel.from_xml_path(scene)
+        terrain: Unitree's scene.xml has two 8 cm bumps (x = 1.2, 1.6 m) and a 15 cm staircase (x = 2.1-3.7 m)
+        right in front of the start point. They are always switched off (no contact, invisible); the Unitree file
+        itself is not changed. Our own terrain (same shapes as the Isaac recorder) is added instead:
+        flat, rough, slope_up, slope_down, stairs_up, stairs_down. terrain="unitree" keeps Unitree's obstacles."""
+        self.m, self.ground0 = build_model(scene, terrain, terrain_seed)
         self.terrain = terrain
-        if terrain == "flat":
-            for gi in np.where(self.m.geom_bodyid == 0)[0]:
-                if self.m.geom_type[gi] != mujoco.mjtGeom.mjGEOM_PLANE:
-                    self.m.geom_contype[gi] = 0
-                    self.m.geom_conaffinity[gi] = 0
-                    self.m.geom_rgba[gi, 3] = 0.0
         self.substeps = int(substeps)
         self.motor_dt = float(motor_dt)                       # how often the motor model (PD + limits) updates
         self.decim = int(round(DT / self.motor_dt))          # motor updates per 20 ms policy step
@@ -121,14 +183,14 @@ class Go2Sim:
         self.reset()
 
     # ---------------- state ----------------
-    def reset(self, z=0.4, yaw=0.0, cmd=(0.4, 0.0), heading=None, mu=1.0, extra_kg=0.0, motor=None, lag=0):
+    def reset(self, z=None, yaw=0.0, cmd=(0.4, 0.0), heading=None, mu=1.0, extra_kg=0.0, motor=None, lag=0):
         m, d = self.m, self.d
         mujoco.mj_resetData(m, d)
         m.body_mass[:] = self.mass0; m.body_ipos[:] = self.ipos0; m.geom_friction[:] = self.fric0
         self.set_friction(mu)
         self.set_payload(extra_kg, 0.0, 0.0)
         # the robot's pose is set LAST, so nothing afterwards can overwrite it
-        d.qpos[0:3] = [0.0, 0.0, z]
+        d.qpos[0:3] = [0.0, 0.0, self.ground0 + 0.4 if z is None else z]
         d.qpos[3:7] = [np.cos(yaw / 2), 0.0, 0.0, np.sin(yaw / 2)]
         d.qpos[self.qadr] = DEFAULT
         d.qvel[self.vadr] = self.rng.uniform(-1.0, 1.0, 12) * 0.0      # Isaac scales default vel 0 -> 0

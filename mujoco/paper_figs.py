@@ -96,7 +96,7 @@ def fig_method(a):
         ax.plot(xs[1] + 2.5 + 12.6 * t, Y + 2.2 + 3.2 * f(t) + 0 * k, color=col, lw=1.0)
     ax.plot(xs[2] + 2.5 + 12.6 * t, Y + 4.2 + 2.2 * np.sin(11 * t) * (0.3 + t), color=BLUE, lw=1.0)
     ax.add_patch(plt.Rectangle((xs[2] + 2.3, Y + 1.0), 13, 6.6, fc="none", ec=GREEN, lw=1.2, ls="--"))
-    ax.text(xs[2] + 15.0, Y + 1.4, "2 s", ha="right", va="bottom", fontsize=7.5, color=GREEN, fontweight="bold")
+    ax.text(xs[2] + 3.0, Y + 7.2, "2 s", ha="left", va="top", fontsize=7.5, color=GREEN, fontweight="bold")
     hz = 0.02 + 0.10 * np.exp(-((np.arange(30) - 6) / 5.0) ** 2)
     for k in range(30):
         ax.add_patch(plt.Rectangle((xs[4] + 2.0 + k * 0.45, Y + 2.0), 0.36, 9 * hz[k] / hz.max(), fc=GREEN, ec="none"))
@@ -271,6 +271,7 @@ def fig_anatomy(a):
         plt.setp(ax_.get_xticklabels(), visible=False)
     ax = fig.add_subplot(gs[1:4, 1])
     hs = 0.1 * np.arange(1, 31)
+    lab_pos = []
     for sv, col, lab, mk in zip(snaps, SNAPC, "ABC", ("o", "s", "^")):
         j = int(round((ft - sv) / DT))
         if j < 0 or j >= L or not np.isfinite(C[j, 0]):
@@ -279,7 +280,12 @@ def fig_anatomy(a):
         ax.axvline(sv, color=col, lw=0.8, ls=":")
         above = np.flatnonzero(C[j] >= 0.5)
         cd = f"{hs[above[0]]:.1f} s" if len(above) else "> 3 s"
-        ax.text(3.02, C[j, -1], f" countdown {cd}", color=col, fontsize=8, va="center")
+        lab_pos.append([C[j, -1], f" countdown {cd}", col])
+    lab_pos.sort(key=lambda r: r[0])
+    for i in range(1, len(lab_pos)):                       # keep at least 0.05 between neighbouring labels
+        lab_pos[i][0] = max(lab_pos[i][0], lab_pos[i - 1][0] + 0.05)
+    for y_, txt_, col_ in lab_pos:
+        ax.text(3.02, y_, txt_, color=col_, fontsize=8, va="center")
     ax.axhline(0.5, color=INK2, lw=0.8, ls="--")
     ax.set_xlim(0, 3.0); ax.set_ylim(0, 1.02)
     ax.set_xlabel("look-ahead [s]"); ax.set_ylabel("chance of a fall within the look-ahead")
@@ -323,7 +329,7 @@ def fig_fall_types(a):
     for j, sim in enumerate(sets):
         ax = fig.add_subplot(gs[0, j])
         p = pts[sim]
-        for sink, col, mk, lab in ((False, BLUE, "o", "tipping (tilted past 46 deg)"), (True, VERM, "^", "sinking (trunk touched ground)")):
+        for sink, col, mk, lab in ((False, BLUE, "o", "tipping"), (True, VERM, "^", "sinking")):
             q = p[p[:, 2] == sink] if len(p) else p
             ax.scatter(q[:, 0], q[:, 1], s=13, color=col, marker=mk, alpha=0.55, lw=0, label=f"{lab}: {len(q)}")
         ax.axvline(46, color=INK2, lw=0.8, ls="--")
@@ -332,7 +338,7 @@ def fig_fall_types(a):
         if j == 0:
             ax.set_ylabel("trunk height at the fall moment [m]")
         ax.set_title(f"{sim} (flat + rough ground)", loc="left")
-        ax.legend(loc="upper right", fontsize=8, handletextpad=0.2, markerscale=1.4)
+        ax.legend(loc="upper right", fontsize=8.5, handletextpad=0.2, markerscale=1.4)
         tidy(ax, grid="both"); letter(ax, "ab"[j])
     ax = fig.add_subplot(gs[0, 2])
     names = ["push", "slip", "weak motor", "delay", "payload", "2+ causes"]
@@ -348,7 +354,8 @@ def fig_fall_types(a):
     ax.set_title("Which causes give sinking falls?", loc="left")
     ax.legend(loc="lower right", fontsize=8.5)
     tidy(ax, grid="x"); letter(ax, "c")
-    fig.suptitle("Two ways to fall: tipping over vs legs giving way (sinking)", x=0.01, ha="left", fontsize=12.5, fontweight="bold", y=1.03)
+    fig.suptitle("Two ways to fall: tipping over vs legs giving way (sinking)", x=0.01, ha="left", fontsize=12.5, fontweight="bold", y=1.06)
+    fig.text(0.01, 0.995, "tipping = body tilted past 46 deg first;  sinking = trunk touched the ground first (dashed line = 46 deg)", fontsize=9, color=INK2, ha="left", va="bottom")
     save(fig, "fig17_fall_types")
 
 
@@ -377,8 +384,8 @@ def fig_sim2sim(a):
             return np.nan, None
         return float(d["mean"]), d.get("ci95")
 
-    fig = plt.figure(figsize=(14, 5.0))
-    gs = fig.add_gridspec(1, 4, width_ratios=[1, 1, 1, 1.25], wspace=0.55)
+    fig = plt.figure(figsize=(15.5, 5.0))
+    gs = fig.add_gridspec(1, 4, width_ratios=[1, 1, 1, 1.25], wspace=0.78)
     panels = [("AUROC 1 s", "AUROC: fall within 1 s?", 1.0), ("AUROC 3 s", "AUROC: fall within 3 s?", 3.0), ("C-index", "C-index (ranking of fall times)", None)]
     y = np.arange(len(order))
     for j, (k, title, h) in enumerate(panels):
@@ -402,7 +409,7 @@ def fig_sim2sim(a):
         ax.invert_yaxis()
         ax.set_title(title, loc="left", fontsize=10)
         tidy(ax, grid="x"); letter(ax, "abc"[j])
-    ax.figure.text(0.01, -0.02, "lines = bootstrap 95 % confidence intervals (where saved); number = MuJoCo value",
+    ax.figure.text(0.01, -0.02, "lines = bootstrap 95 % confidence intervals (where saved); number = MuJoCo value; no Isaac C-index was saved for the 21-input LSTM",
                    fontsize=8, color=INK2)
 
     ax = fig.add_subplot(gs[0, 3])

@@ -50,16 +50,26 @@ Instead of a single "about to fall: yes / no" classifier with one fixed warning 
 ## Repository layout
 
 ```
-isaac/            1. record the data in Isaac Lab
-tools/            2. survival labels, data checks, collect_paper.py
-train/            3. data cache, models, training, scoring, statistics, tables, figures
-  experiments/       the experiment scripts (tuning, baselines, ablation, leave-one-out, locked test, ...)
-mujoco/           4. second simulator: zero-shot test, demos, warning time, speed, reflex, figures 15-18
-  dev/               diagnostics used while porting to MuJoCo
-paper/            everything the paper uses
-  figures/v2/        current figures and LaTeX table      (v1/ = first set, kept)
-  numbers/           result summaries: isaac/, mujoco/, studies/, reflex/
-archive/          reference copies from the earlier fall-prediction project
+go2-fall-countdown/
+├── README.md
+├── requirements.txt
+├── isaac/                  1. record the data in Isaac Lab
+├── tools/                  2. survival labels, data checks, collect_paper.py
+├── train/                  3. data cache, models, training, scoring, statistics, tables, figures
+│   └── experiments/           experiment scripts (tuning, baselines, ablation, leave-one-out, locked test, ...)
+├── mujoco/                 4. second simulator: zero-shot test, demos, warning time, speed, reflex, figures 15-18
+│   └── dev/                   diagnostics used while porting to MuJoCo
+├── paper/                  everything the paper uses
+│   ├── figures/
+│   │   ├── v2/                current figures and LaTeX table
+│   │   └── v1/                first figure set (kept for reference)
+│   └── numbers/               result summaries
+│       ├── isaac/
+│       ├── mujoco/
+│       ├── studies/
+│       └── reflex/
+└── archive/
+    └── old_project/           reference copies from the earlier fall-prediction project
 ```
 
 Every folder has its own README listing its files. **Looking for a number from the paper?** It is in
@@ -124,7 +134,9 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 - [ ] Real-robot test (shadow mode first, then safe pushes, slips and falls)
 - [ ] Final locked-test run of the newest models, paper
 
-## Author
+## Authors
 
-Muche Abere Workie, American University of Beirut. Parts of the code and analysis were developed with the help
-of Claude (Anthropic); this is disclosed in the paper.
+- **Muche Abere Workie**, American University of Beirut
+- **Rakan Bou Hatoum Hamadeh**, American University of Beirut
+
+Parts of the code and analysis were developed with the help of Claude (Anthropic); this is disclosed in the paper.

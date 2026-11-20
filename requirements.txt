@@ -1,0 +1,8 @@
+# MuJoCo part, figures and analysis (plain Python 3.10+).
+# Recording and training run inside Isaac Lab's own Python (it brings torch); see README.
+numpy>=1.24,<2
+mujoco>=3.2
+matplotlib>=3.7
+# system packages used by the demos (install with apt):
+#   ffmpeg        (demo video, H.264)
+#   python3-tk    (live demo dashboard)

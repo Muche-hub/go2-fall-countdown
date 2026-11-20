@@ -80,7 +80,7 @@ def fig_method(a):
 
     W, H, Y = 17.6, 27, 22
     xs = [2 + i * 19.6 for i in range(7)]
-    box(xs[0], Y, W, H, "1  Simulation data", ["Isaac Lab, Go2 +", "RL walking policy", "7 terrains", "5 fault causes:", "push, slip, weak motor,", "payload, delay", "(alone or mixed)"])
+    box(xs[0], Y, W, H, "1  Simulation data", ["Isaac Lab, Go2 +", "RL walking policy", "6 terrains", "5 fault causes:", "push, slip, weak motor,", "payload, delay", "(alone or mixed)"])
     box(xs[1], Y, W, H, "2  Body sensors", ["50 Hz, on the robot", "gyro, accelerometer,", "tilt (gravity dir.),", "12 joint angles", "(+12 joint speeds in", "the 33-input model)", "+ realistic noise"])
     box(xs[2], Y, W, H, "3  Last 2 s window", ["100 time steps", "standardised with", "training statistics", "", "causal: only the", "past is used"])
     box(xs[3], Y, W, H, "4  LSTM", ["2 layers x 64 units", "about 57 k weights", "", "loss: masked BCE", "on survival labels", "3 ms per prediction", "(laptop CPU, 1 thread)"], fc="#eef6f1", ec=GREEN)

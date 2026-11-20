@@ -1,0 +1,439 @@
+{
+ "model": "lstm21",
+ "episodes": 600,
+ "conditions": {
+  "STOP  @ imminent": {
+   "falls": 279,
+   "prevented_%": 1.4336917562724014,
+   "ci95": [
+    0.558900789926892,
+    3.6277535070364966
+   ],
+   "later_%": 10.75268817204301,
+   "mean_gain_s": 1.9953333333333327,
+   "tipping_prevented_%": 1.2738853503184715,
+   "sinking_prevented_%": 1.639344262295082,
+   "not_started_%": 17.921146953405017,
+   "prevented_by_single_cause_%": {
+    "push": [
+     0.0,
+     9
+    ],
+    "slip": [
+     0.0,
+     2
+    ],
+    "weak_motor": [
+     0.0,
+     6
+    ],
+    "delay": [
+     8.333333333333332,
+     12
+    ],
+    "payload": [
+     0.0,
+     3
+    ]
+   },
+   "survivors": 321,
+   "started_%": 6.230529595015576,
+   "healthy_started_%": 0.0,
+   "caused_fall_%": 1.8691588785046727,
+   "speed_lost_mps": -0.03191140489688989,
+   "reflex_on_s": 1.5400000000000003
+  },
+  "BRACE @ imminent": {
+   "falls": 279,
+   "prevented_%": 7.526881720430108,
+   "ci95": [
+    4.975430559540211,
+    11.232086297951755
+   ],
+   "later_%": 11.11111111111111,
+   "mean_gain_s": 2.689032258064516,
+   "tipping_prevented_%": 13.375796178343949,
+   "sinking_prevented_%": 0.0,
+   "not_started_%": 17.921146953405017,
+   "prevented_by_single_cause_%": {
+    "push": [
+     11.11111111111111,
+     9
+    ],
+    "slip": [
+     0.0,
+     2
+    ],
+    "weak_motor": [
+     16.666666666666664,
+     6
+    ],
+    "delay": [
+     8.333333333333332,
+     12
+    ],
+    "payload": [
+     0.0,
+     3
+    ]
+   },
+   "survivors": 321,
+   "started_%": 6.230529595015576,
+   "healthy_started_%": 0.0,
+   "caused_fall_%": 4.049844236760125,
+   "speed_lost_mps": 0.01856515645938195,
+   "reflex_on_s": 2.912
+  },
+  "STOP  @ caution": {
+   "falls": 279,
+   "prevented_%": 13.620071684587815,
+   "ci95": [
+    10.08633972422952,
+    18.142039693791023
+   ],
+   "later_%": 39.784946236559136,
+   "mean_gain_s": 2.0681081081081083,
+   "tipping_prevented_%": 16.560509554140125,
+   "sinking_prevented_%": 9.836065573770492,
+   "not_started_%": 1.0752688172043012,
+   "prevented_by_single_cause_%": {
+    "push": [
+     11.11111111111111,
+     9
+    ],
+    "slip": [
+     100.0,
+     2
+    ],
+    "weak_motor": [
+     33.33333333333333,
+     6
+    ],
+    "delay": [
+     33.33333333333333,
+     12
+    ],
+    "payload": [
+     33.33333333333333,
+     3
+    ]
+   },
+   "survivors": 321,
+   "started_%": 41.43302180685358,
+   "healthy_started_%": 24.267782426778243,
+   "caused_fall_%": 5.919003115264798,
+   "speed_lost_mps": 0.044387119104833325,
+   "reflex_on_s": 3.129624060150376
+  },
+  "BRACE @ caution": {
+   "falls": 269,
+   "prevented_%": 23.04832713754647,
+   "ci95": [
+    18.416186035152602,
+    28.439425425856275
+   ],
+   "later_%": 8.550185873605948,
+   "mean_gain_s": 2.240869565217391,
+   "tipping_prevented_%": 40.52287581699346,
+   "sinking_prevented_%": 0.0,
+   "not_started_%": 1.1152416356877324,
+   "prevented_by_single_cause_%": {
+    "push": [
+     37.5,
+     8
+    ],
+    "slip": [
+     0.0,
+     1
+    ],
+    "weak_motor": [
+     33.33333333333333,
+     6
+    ],
+    "delay": [
+     8.333333333333332,
+     12
+    ],
+    "payload": [
+     33.33333333333333,
+     3
+    ]
+   },
+   "survivors": 321,
+   "started_%": 41.43302180685358,
+   "healthy_started_%": 24.267782426778243,
+   "caused_fall_%": 22.429906542056074,
+   "speed_lost_mps": 0.09157743282888335,
+   "reflex_on_s": 3.483308270676692
+  },
+  "BRACE @ imminent +0.1 s delay": {
+   "falls": 279,
+   "prevented_%": 6.093189964157706,
+   "ci95": [
+    3.8387084527523605,
+    9.540370155203467
+   ],
+   "later_%": 7.526881720430108,
+   "mean_gain_s": 2.688571428571428,
+   "tipping_prevented_%": 10.828025477707007,
+   "sinking_prevented_%": 0.0,
+   "not_started_%": 17.921146953405017,
+   "prevented_by_single_cause_%": {
+    "push": [
+     22.22222222222222,
+     9
+    ],
+    "slip": [
+     50.0,
+     2
+    ],
+    "weak_motor": [
+     33.33333333333333,
+     6
+    ],
+    "delay": [
+     0.0,
+     12
+    ],
+    "payload": [
+     0.0,
+     3
+    ]
+   },
+   "survivors": 321,
+   "started_%": 6.230529595015576,
+   "healthy_started_%": 0.0,
+   "caused_fall_%": 3.4267912772585665,
+   "speed_lost_mps": 0.00805304545248611,
+   "reflex_on_s": 2.7040000000000006
+  },
+  "BRACE @ imminent +0.2 s delay": {
+   "falls": 279,
+   "prevented_%": 2.867383512544803,
+   "ci95": [
+    1.459946787017824,
+    5.5551457594817
+   ],
+   "later_%": 7.885304659498208,
+   "mean_gain_s": 2.3299999999999996,
+   "tipping_prevented_%": 5.095541401273886,
+   "sinking_prevented_%": 0.0,
+   "not_started_%": 18.27956989247312,
+   "prevented_by_single_cause_%": {
+    "push": [
+     0.0,
+     9
+    ],
+    "slip": [
+     0.0,
+     2
+    ],
+    "weak_motor": [
+     16.666666666666664,
+     6
+    ],
+    "delay": [
+     8.333333333333332,
+     12
+    ],
+    "payload": [
+     0.0,
+     3
+    ]
+   },
+   "survivors": 321,
+   "started_%": 6.230529595015576,
+   "healthy_started_%": 0.0,
+   "caused_fall_%": 4.049844236760125,
+   "speed_lost_mps": -0.007036252569576304,
+   "reflex_on_s": 2.018
+  },
+  "ORACLE STOP  1.0 s before": {
+   "falls": 279,
+   "prevented_%": 30.46594982078853,
+   "ci95": [
+    25.36068491884784,
+    36.10184393122229
+   ],
+   "later_%": 27.956989247311824,
+   "mean_gain_s": 1.7579487179487177,
+   "tipping_prevented_%": 27.388535031847134,
+   "sinking_prevented_%": 34.42622950819672,
+   "not_started_%": 0.0,
+   "prevented_by_single_cause_%": {
+    "push": [
+     11.11111111111111,
+     9
+    ],
+    "slip": [
+     100.0,
+     2
+    ],
+    "weak_motor": [
+     66.66666666666666,
+     6
+    ],
+    "delay": [
+     75.0,
+     12
+    ],
+    "payload": [
+     66.66666666666666,
+     3
+    ]
+   }
+  },
+  "ORACLE BRACE 1.0 s before": {
+   "falls": 279,
+   "prevented_%": 26.881720430107524,
+   "ci95": [
+    22.01933339256593,
+    32.37209983366386
+   ],
+   "later_%": 3.584229390681003,
+   "mean_gain_s": 2.0640000000000005,
+   "tipping_prevented_%": 45.22292993630573,
+   "sinking_prevented_%": 3.278688524590164,
+   "not_started_%": 0.0,
+   "prevented_by_single_cause_%": {
+    "push": [
+     33.33333333333333,
+     9
+    ],
+    "slip": [
+     0.0,
+     2
+    ],
+    "weak_motor": [
+     33.33333333333333,
+     6
+    ],
+    "delay": [
+     58.333333333333336,
+     12
+    ],
+    "payload": [
+     33.33333333333333,
+     3
+    ]
+   }
+  },
+  "ORACLE BRACE 0.5 s before": {
+   "falls": 279,
+   "prevented_%": 28.31541218637993,
+   "ci95": [
+    23.351083820180367,
+    33.86878765558557
+   ],
+   "later_%": 4.659498207885305,
+   "mean_gain_s": 2.370769230769231,
+   "tipping_prevented_%": 47.77070063694268,
+   "sinking_prevented_%": 3.278688524590164,
+   "not_started_%": 0.0,
+   "prevented_by_single_cause_%": {
+    "push": [
+     33.33333333333333,
+     9
+    ],
+    "slip": [
+     50.0,
+     2
+    ],
+    "weak_motor": [
+     33.33333333333333,
+     6
+    ],
+    "delay": [
+     58.333333333333336,
+     12
+    ],
+    "payload": [
+     33.33333333333333,
+     3
+    ]
+   }
+  },
+  "COMBO STOP@caution+BRACE@imminent": {
+   "falls": 279,
+   "prevented_%": 18.996415770609318,
+   "ci95": [
+    14.826515011157312,
+    24.008507842623736
+   ],
+   "later_%": 36.200716845878134,
+   "mean_gain_s": 2.130891089108911,
+   "tipping_prevented_%": 26.751592356687897,
+   "sinking_prevented_%": 9.01639344262295,
+   "not_started_%": 1.0752688172043012,
+   "prevented_by_single_cause_%": {
+    "push": [
+     33.33333333333333,
+     9
+    ],
+    "slip": [
+     100.0,
+     2
+    ],
+    "weak_motor": [
+     50.0,
+     6
+    ],
+    "delay": [
+     41.66666666666667,
+     12
+    ],
+    "payload": [
+     33.33333333333333,
+     3
+    ]
+   },
+   "survivors": 321,
+   "started_%": 41.43302180685358,
+   "healthy_started_%": 24.267782426778243,
+   "caused_fall_%": 6.5420560747663545,
+   "speed_lost_mps": 0.04833544364766737,
+   "reflex_on_s": 3.197894736842106
+  },
+  "COMBO ... +0.1 s delay": {
+   "falls": 279,
+   "prevented_%": 13.261648745519713,
+   "ci95": [
+    9.776609481188906,
+    17.744660374447605
+   ],
+   "later_%": 36.200716845878134,
+   "mean_gain_s": 2.330495049504951,
+   "tipping_prevented_%": 19.10828025477707,
+   "sinking_prevented_%": 5.737704918032787,
+   "not_started_%": 1.0752688172043012,
+   "prevented_by_single_cause_%": {
+    "push": [
+     22.22222222222222,
+     9
+    ],
+    "slip": [
+     100.0,
+     2
+    ],
+    "weak_motor": [
+     16.666666666666664,
+     6
+    ],
+    "delay": [
+     25.0,
+     12
+    ],
+    "payload": [
+     0.0,
+     3
+    ]
+   },
+   "survivors": 321,
+   "started_%": 41.43302180685358,
+   "healthy_started_%": 24.267782426778243,
+   "caused_fall_%": 9.968847352024921,
+   "speed_lost_mps": 0.04780966294788513,
+   "reflex_on_s": 2.8129323308270675
+  }
+ }
+}

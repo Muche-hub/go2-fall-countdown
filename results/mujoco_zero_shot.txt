@@ -1,0 +1,98 @@
+ZERO-SHOT sim-to-sim: models trained on Isaac, tested on MuJoCo (mean ± SD over seeds)
+thresholds unchanged (Isaac validation); Isaac column = locked Isaac test set
+
+LSTM (main)   (5 seeds)
+                                   Isaac (locked)          MuJoCo
+  AUROC 0.5 s                         0.987±0.001     0.967±0.002
+  AUROC 1 s                           0.955±0.001     0.940±0.002
+  AUROC 2 s                           0.900±0.002     0.883±0.002
+  AUROC 3 s                           0.861±0.003     0.837±0.002
+  AP 1 s                              0.621±0.003     0.572±0.003
+  ECE 3 s                             0.014±0.003     0.033±0.005
+  Caution: falls warned %                99.9±0.1        97.0±0.3
+  Caution: median warning s           1.534±0.030     1.444±0.055
+  Caution: healthy alarmed %          9.965±2.355        14.8±2.7
+  Imminent: falls warned %               93.2±1.3        69.2±1.2
+  Imminent: median warning s          0.396±0.009     0.420±0.028
+  Imminent: healthy alarmed %         0.000±0.000     0.018±0.039
+  Imminent: survivors alarmed %          19.2±0.7        21.3±2.0
+
+LSTM 21 inputs, robust (robot)   (5 seeds)
+                                   Isaac (locked)          MuJoCo
+  AUROC 0.5 s                         0.986±0.001     0.967±0.001
+  AUROC 1 s                           0.954±0.000     0.939±0.002
+  AUROC 2 s                           0.900±0.001     0.882±0.002
+  AUROC 3 s                           0.862±0.001     0.838±0.002
+  AP 1 s                              0.614±0.003     0.558±0.005
+  ECE 3 s                             0.009±0.004     0.030±0.005
+  Caution: falls warned %                99.9±0.1        97.3±0.2
+  Caution: median warning s           1.576±0.043     1.480±0.079
+  Caution: healthy alarmed %             12.6±3.2        22.1±6.2
+  Imminent: falls warned %               93.3±1.1        69.9±2.0
+  Imminent: median warning s          0.384±0.009     0.416±0.026
+  Imminent: healthy alarmed %         0.000±0.000     0.035±0.048
+  Imminent: survivors alarmed %          19.7±0.6        23.5±1.7
+
+TCN   (5 seeds)
+                                   Isaac (locked)          MuJoCo
+  AUROC 0.5 s                         0.987±0.001     0.967±0.002
+  AUROC 1 s                           0.956±0.001     0.940±0.002
+  AUROC 2 s                           0.902±0.001     0.883±0.002
+  AUROC 3 s                           0.862±0.002     0.838±0.001
+  AP 1 s                              0.626±0.003     0.565±0.008
+  ECE 3 s                             0.012±0.002     0.028±0.004
+  Caution: falls warned %                99.8±0.2        97.1±0.4
+  Caution: median warning s           1.448±0.030     1.410±0.014
+  Caution: healthy alarmed %          4.344±1.567        16.3±1.8
+  Imminent: falls warned %               94.5±0.7        73.3±1.0
+  Imminent: median warning s          0.388±0.011     0.420±0.020
+  Imminent: healthy alarmed %         0.000±0.000     0.053±0.048
+  Imminent: survivors alarmed %          18.2±1.3        22.9±1.2
+
+MLP   (5 seeds)
+                                   Isaac (locked)          MuJoCo
+  AUROC 0.5 s                         0.983±0.001     0.923±0.011
+  AUROC 1 s                           0.936±0.002     0.873±0.015
+  AUROC 2 s                           0.868±0.005     0.813±0.011
+  AUROC 3 s                           0.824±0.009     0.769±0.006
+  AP 1 s                              0.597±0.010     0.480±0.032
+  ECE 3 s                             0.013±0.004     0.014±0.004
+  Caution: falls warned %               100.0±0.0        97.4±0.8
+  Caution: median warning s           1.216±0.026     1.442±0.199
+  Caution: healthy alarmed %          4.504±1.070       47.1±12.8
+  Imminent: falls warned %               96.1±1.4        74.0±0.8
+  Imminent: median warning s          0.368±0.030     0.404±0.022
+  Imminent: healthy alarmed %         0.000±0.000     0.794±0.830
+  Imminent: survivors alarmed %          19.3±1.0        23.7±1.6
+
+LogReg   (5 seeds)
+                                   Isaac (locked)          MuJoCo
+  AUROC 0.5 s                         0.954±0.000     0.933±0.000
+  AUROC 1 s                           0.896±0.000     0.888±0.000
+  AUROC 2 s                           0.818±0.000     0.803±0.000
+  AUROC 3 s                           0.773±0.000     0.747±0.000
+  AP 1 s                              0.425±0.001     0.447±0.000
+  ECE 3 s                             0.017±0.000     0.022±0.000
+  Caution: falls warned %                99.2±0.0        96.8±0.1
+  Caution: median warning s           1.288±0.008     1.154±0.013
+  Caution: healthy alarmed %             17.3±0.4        33.2±1.3
+  Imminent: falls warned %               81.3±0.3        64.0±0.2
+  Imminent: median warning s          0.240±0.000     0.240±0.000
+  Imminent: healthy alarmed %         0.000±0.000     0.123±0.048
+  Imminent: survivors alarmed %          20.5±0.4        21.3±0.3
+
+Tilt rule   (5 seeds)
+                                   Isaac (locked)          MuJoCo
+  AUROC 0.5 s                         0.921±0.000     0.900±0.000
+  AUROC 1 s                           0.841±0.000     0.833±0.000
+  AUROC 2 s                           0.748±0.000     0.736±0.000
+  AUROC 3 s                           0.695±0.000     0.676±0.000
+  AP 1 s                              0.333±0.000     0.360±0.000
+  ECE 3 s                             0.017±0.000     0.037±0.000
+  Caution: falls warned %                99.8±0.0        94.0±0.1
+  Caution: median warning s           0.880±0.000     0.604±0.009
+  Caution: healthy alarmed %          9.663±0.198        12.5±0.1
+  Imminent: falls warned %               86.2±0.4        55.7±0.3
+  Imminent: median warning s          0.102±0.004     0.094±0.009
+  Imminent: healthy alarmed %         0.000±0.000     0.088±0.000
+  Imminent: survivors alarmed %          19.3±0.3     9.363±0.197

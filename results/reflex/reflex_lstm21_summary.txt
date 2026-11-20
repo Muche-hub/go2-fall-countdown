@@ -1,0 +1,50 @@
+PROTECTIVE REFLEX TEST  model lstm21  (600 paired episodes, MuJoCo, fresh seed 9301)
+
+baseline (no reflex): 279 falls / 600 episodes (tipping 157, sinking 122); healthy 239
+
+FALLS (episodes that fell without a reflex)
+  condition                        falls  PREVENTED %       95 % CI  later %  gain s tipping prev.% sinking prev.%  reflex not started %
+  STOP  @ imminent                   279         1.4% [  0.6,  3.6]    10.8%    2.00           1.3%           1.6%                 17.9%
+  BRACE @ imminent                   279         7.5% [  5.0, 11.2]    11.1%    2.69          13.4%           0.0%                 17.9%
+  STOP  @ caution                    279        13.6% [ 10.1, 18.1]    39.8%    2.07          16.6%           9.8%                  1.1%
+  BRACE @ caution                    269        23.0% [ 18.4, 28.4]     8.6%    2.24          40.5%           0.0%                  1.1%
+  BRACE @ imminent +0.1 s delay      279         6.1% [  3.8,  9.5]     7.5%    2.69          10.8%           0.0%                 17.9%
+  BRACE @ imminent +0.2 s delay      279         2.9% [  1.5,  5.6]     7.9%    2.33           5.1%           0.0%                 18.3%
+  ORACLE STOP  1.0 s before          279        30.5% [ 25.4, 36.1]    28.0%    1.76          27.4%          34.4%                  0.0%
+  ORACLE BRACE 1.0 s before          279        26.9% [ 22.0, 32.4]     3.6%    2.06          45.2%           3.3%                  0.0%
+  ORACLE BRACE 0.5 s before          279        28.3% [ 23.4, 33.9]     4.7%    2.37          47.8%           3.3%                  0.0%
+  COMBO STOP@caution+BRACE@imminent   279        19.0% [ 14.8, 24.0]    36.2%    2.13          26.8%           9.0%                  1.1%
+  COMBO ... +0.1 s delay             279        13.3% [  9.8, 17.7]    36.2%    2.33          19.1%           5.7%                  1.1%
+
+FALLS PREVENTED BY SINGLE CAUSE (%, n)
+  STOP  @ imminent                 push   0.0 (9)  slip   0.0 (2)  weak_motor   0.0 (6)  delay   8.3 (12)  payload   0.0 (3)
+  BRACE @ imminent                 push  11.1 (9)  slip   0.0 (2)  weak_motor  16.7 (6)  delay   8.3 (12)  payload   0.0 (3)
+  STOP  @ caution                  push  11.1 (9)  slip 100.0 (2)  weak_motor  33.3 (6)  delay  33.3 (12)  payload  33.3 (3)
+  BRACE @ caution                  push  37.5 (8)  slip   0.0 (1)  weak_motor  33.3 (6)  delay   8.3 (12)  payload  33.3 (3)
+  BRACE @ imminent +0.1 s delay    push  22.2 (9)  slip  50.0 (2)  weak_motor  33.3 (6)  delay   0.0 (12)  payload   0.0 (3)
+  BRACE @ imminent +0.2 s delay    push   0.0 (9)  slip   0.0 (2)  weak_motor  16.7 (6)  delay   8.3 (12)  payload   0.0 (3)
+  ORACLE STOP  1.0 s before        push  11.1 (9)  slip 100.0 (2)  weak_motor  66.7 (6)  delay  75.0 (12)  payload  66.7 (3)
+  ORACLE BRACE 1.0 s before        push  33.3 (9)  slip   0.0 (2)  weak_motor  33.3 (6)  delay  58.3 (12)  payload  33.3 (3)
+  ORACLE BRACE 0.5 s before        push  33.3 (9)  slip  50.0 (2)  weak_motor  33.3 (6)  delay  58.3 (12)  payload  33.3 (3)
+  COMBO STOP@caution+BRACE@imminent push  33.3 (9)  slip 100.0 (2)  weak_motor  50.0 (6)  delay  41.7 (12)  payload  33.3 (3)
+  COMBO ... +0.1 s delay           push  22.2 (9)  slip 100.0 (2)  weak_motor  16.7 (6)  delay  25.0 (12)  payload   0.0 (3)
+
+COST: robots that did NOT fall without a reflex
+  condition                        robots  reflex started %  healthy: started %  CAUSED a fall %  speed lost m/s reflex on, s
+  STOP  @ imminent                    321              6.2%                0.0%             1.9%          -0.032          1.5
+  BRACE @ imminent                    321              6.2%                0.0%             4.0%           0.019          2.9
+  STOP  @ caution                     321             41.4%               24.3%             5.9%           0.044          3.1
+  BRACE @ caution                     321             41.4%               24.3%            22.4%           0.092          3.5
+  BRACE @ imminent +0.1 s delay       321              6.2%                0.0%             3.4%           0.008          2.7
+  BRACE @ imminent +0.2 s delay       321              6.2%                0.0%             4.0%          -0.007          2.0
+  COMBO STOP@caution+BRACE@imminent    321             41.4%               24.3%             6.5%           0.048          3.2
+  COMBO ... +0.1 s delay              321             41.4%               24.3%            10.0%           0.048          2.8
+
+Reading guide:
+  * PREVENTED = the robot did not fall at all (until the 20-s end) with the reflex.
+  * later % / gain s = it still fell, but at least 0.2 s later (time won on average).
+  * ORACLE rows = perfect warning 1.0 / 0.5 s ahead: the most this reflex could ever do.
+    predictor rows close to the ORACLE rows -> the predictor is good enough; the reflex is the limit.
+  * COST: a reflex that starts on a robot that would NOT have fallen = a false alarm with a price
+    (stopping, slower walking, or even causing a fall).
+  * STOP works on any Go2; BRACE needs low-level motor access.

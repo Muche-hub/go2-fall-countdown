@@ -1,0 +1,688 @@
+{
+ "val": {
+  "21  robot IMU+joints (existing)": {
+   "n": 5,
+   "AUROC 1s": [
+    0.9530955105491664,
+    0.0012699735666830852
+   ],
+   "AUROC 3s": [
+    0.8635737609939673,
+    0.0017251755348404634
+   ],
+   "caution warned%": [
+    99.93574297188755,
+    0.06010694597227214
+   ],
+   "caution healthy alarm%": [
+    9.24031007751938,
+    2.6444904476629865
+   ],
+   "imminent warned%": [
+    92.83534136546184,
+    0.7420921742940462
+   ],
+   "imminent survivors alarm%": [
+    19.492242595204512,
+    0.2256699576868824
+   ],
+   "imminent payload warned%": [
+    97.71428571428571,
+    1.1428571428571446
+   ]
+  },
+  "33  main model (existing)": {
+   "n": 5,
+   "AUROC 1s": [
+    0.9546917939969628,
+    0.0008151093868274494
+   ],
+   "AUROC 3s": [
+    0.8654002534756227,
+    0.002348095142119104
+   ],
+   "caution warned%": [
+    99.90361445783132,
+    0.03212851405622814
+   ],
+   "caution healthy alarm%": [
+    8.2015503875969,
+    2.434849045507049
+   ],
+   "imminent warned%": [
+    93.285140562249,
+    0.8184892660470355
+   ],
+   "imminent survivors alarm%": [
+    19.661495063469676,
+    0.19132101503879456
+   ],
+   "imminent payload warned%": [
+    97.7142857142857,
+    2.1380899352993983
+   ]
+  },
+  "33  control, rebuilt cache": {
+   "n": 1,
+   "AUROC 1s": [
+    0.9561488026942196,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.8697226304855603,
+    NaN
+   ],
+   "caution warned%": [
+    99.91967871485944,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    6.821705426356589,
+    NaN
+   ],
+   "imminent warned%": [
+    94.13654618473896,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    19.88716502115656,
+    NaN
+   ],
+   "imminent payload warned%": [
+    100.0,
+    NaN
+   ]
+  },
+  "45  + torque": {
+   "n": 3,
+   "AUROC 1s": [
+    0.9567272212656075,
+    0.001125649570041689
+   ],
+   "AUROC 3s": [
+    0.8685166579850909,
+    0.0013524312138735767
+   ],
+   "caution warned%": [
+    99.7322623828648,
+    0.13651993342953112
+   ],
+   "caution healthy alarm%": [
+    4.289405684754522,
+    0.7497993864882122
+   ],
+   "imminent warned%": [
+    93.19946452476573,
+    0.43666683882998925
+   ],
+   "imminent survivors alarm%": [
+    19.511048425011754,
+    0.17591243003168527
+   ],
+   "imminent payload warned%": [
+    96.19047619047619,
+    1.3468700594029497
+   ]
+  },
+  "49  + torque + foot contact": {
+   "n": 3,
+   "AUROC 1s": [
+    0.9552058801930143,
+    0.0005613346172262757
+   ],
+   "AUROC 3s": [
+    0.8627816411620483,
+    0.0008155736148261316
+   ],
+   "caution warned%": [
+    99.73226238286479,
+    0.10017824328712531
+   ],
+   "caution healthy alarm%": [
+    5.8656330749354,
+    0.9893638097714029
+   ],
+   "imminent warned%": [
+    93.06559571619812,
+    1.1553118613328797
+   ],
+   "imminent survivors alarm%": [
+    19.605077574047954,
+    0.1994659467380953
+   ],
+   "imminent payload warned%": [
+    93.33333333333333,
+    4.856209060564558
+   ]
+  },
+  "64  all robot-side signals": {
+   "n": 5,
+   "AUROC 1s": [
+    0.955114180008583,
+    0.0007465071942227244
+   ],
+   "AUROC 3s": [
+    0.8649629630830387,
+    0.002744397198609272
+   ],
+   "caution warned%": [
+    99.77510040160642,
+    0.1065582261961626
+   ],
+   "caution healthy alarm%": [
+    5.2558139534883725,
+    1.4817358514071775
+   ],
+   "imminent warned%": [
+    93.49397590361447,
+    0.43993779719290377
+   ],
+   "imminent survivors alarm%": [
+    19.520451339915375,
+    0.2763881233041668
+   ],
+   "imminent payload warned%": [
+    95.42857142857142,
+    2.2857142857142843
+   ]
+  },
+  "52  64 without torque": {
+   "n": 1,
+   "AUROC 1s": [
+    0.952741138917202,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.8639763751694196,
+    NaN
+   ],
+   "caution warned%": [
+    99.75903614457832,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    3.798449612403101,
+    NaN
+   ],
+   "imminent warned%": [
+    93.81526104417671,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    19.464033850493653,
+    NaN
+   ],
+   "imminent payload warned%": [
+    91.42857142857143,
+    NaN
+   ]
+  },
+  "60  64 without foot contact": {
+   "n": 1,
+   "AUROC 1s": [
+    0.9549156010611415,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.8664846175078966,
+    NaN
+   ],
+   "caution warned%": [
+    99.67871485943776,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    3.565891472868217,
+    NaN
+   ],
+   "imminent warned%": [
+    94.6987951807229,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    19.605077574047954,
+    NaN
+   ],
+   "imminent payload warned%": [
+    97.14285714285714,
+    NaN
+   ]
+  },
+  "52  64 without action": {
+   "n": 1,
+   "AUROC 1s": [
+    0.9551151448231939,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.865096915034416,
+    NaN
+   ],
+   "caution warned%": [
+    99.75903614457832,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    9.069767441860465,
+    NaN
+   ],
+   "imminent warned%": [
+    91.40562248995984,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    19.18194640338505,
+    NaN
+   ],
+   "imminent payload warned%": [
+    91.42857142857143,
+    NaN
+   ]
+  },
+  "61  64 without command": {
+   "n": 1,
+   "AUROC 1s": [
+    0.9555959172525275,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.8625278091826514,
+    NaN
+   ],
+   "caution warned%": [
+    99.91967871485944,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    5.1937984496124034,
+    NaN
+   ],
+   "imminent warned%": [
+    92.69076305220884,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    19.746121297602258,
+    NaN
+   ],
+   "imminent payload warned%": [
+    94.28571428571428,
+    NaN
+   ]
+  },
+  "68  ORACLE (+ body speed, height)": {
+   "n": 3,
+   "AUROC 1s": [
+    0.9581885212047773,
+    0.00010437830436960695
+   ],
+   "AUROC 3s": [
+    0.8665361903751658,
+    0.003906003991666594
+   ],
+   "caution warned%": [
+    99.78580990629183,
+    0.200356486574243
+   ],
+   "caution healthy alarm%": [
+    6.098191214470286,
+    1.1947935939738392
+   ],
+   "imminent warned%": [
+    93.38688085676036,
+    1.5853142000629106
+   ],
+   "imminent survivors alarm%": [
+    19.464033850493653,
+    0.3046892664977841
+   ],
+   "imminent payload warned%": [
+    97.14285714285715,
+    4.040610178208842
+   ]
+  }
+ },
+ "mujoco": {
+  "21  robot IMU+joints (existing)": {
+   "n": 5,
+   "AUROC 1s": [
+    0.9393611143210074,
+    0.0020318120734102436
+   ],
+   "AUROC 3s": [
+    0.8380546840609868,
+    0.0019010048454400539
+   ],
+   "caution warned%": [
+    97.31782945736435,
+    0.21144467747264564
+   ],
+   "caution healthy alarm%": [
+    22.13403880070547,
+    5.518056022325322
+   ],
+   "imminent warned%": [
+    69.89147286821705,
+    1.7544743936041427
+   ],
+   "imminent survivors alarm%": [
+    23.516483516483518,
+    1.554080837772632
+   ],
+   "imminent payload warned%": [
+    28.695652173913043,
+    2.1299910806810267
+   ]
+  },
+  "33  main model (existing)": {
+   "n": 5,
+   "AUROC 1s": [
+    0.940012399251027,
+    0.002131348298744576
+   ],
+   "AUROC 3s": [
+    0.8372723870841614,
+    0.0022201379957823746
+   ],
+   "caution warned%": [
+    96.96124031007753,
+    0.25190816758560675
+   ],
+   "caution healthy alarm%": [
+    14.814814814814815,
+    2.409844945664339
+   ],
+   "imminent warned%": [
+    69.16279069767441,
+    1.0912349987452896
+   ],
+   "imminent survivors alarm%": [
+    21.31868131868132,
+    1.7855029460738372
+   ],
+   "imminent payload warned%": [
+    28.695652173913043,
+    5.897678246195885
+   ]
+  },
+  "33  control, rebuilt cache": {
+   "n": 1,
+   "AUROC 1s": [
+    0.9392792333447434,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.8395563403669072,
+    NaN
+   ],
+   "caution warned%": [
+    97.28682170542635,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    15.079365079365079,
+    NaN
+   ],
+   "imminent warned%": [
+    68.68217054263566,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    20.659340659340657,
+    NaN
+   ],
+   "imminent payload warned%": [
+    21.73913043478261,
+    NaN
+   ]
+  },
+  "45  + torque": {
+   "n": 3,
+   "AUROC 1s": [
+    0.9379392603611518,
+    0.002735184709043558
+   ],
+   "AUROC 3s": [
+    0.8382254495802618,
+    0.003988727808645391
+   ],
+   "caution warned%": [
+    96.51162790697674,
+    0.16746099995885866
+   ],
+   "caution healthy alarm%": [
+    12.081128747795413,
+    3.2432642835971053
+   ],
+   "imminent warned%": [
+    72.32558139534883,
+    1.6371094637164942
+   ],
+   "imminent survivors alarm%": [
+    23.956043956043956,
+    1.5949846928261724
+   ],
+   "imminent payload warned%": [
+    24.637681159420293,
+    5.422691864889772
+   ]
+  },
+  "49  + torque + foot contact": {
+   "n": 3,
+   "AUROC 1s": [
+    0.9381688945296366,
+    0.001704978351571454
+   ],
+   "AUROC 3s": [
+    0.829273760424436,
+    0.002964273543030089
+   ],
+   "caution warned%": [
+    96.02067183462532,
+    0.7000629035733351
+   ],
+   "caution healthy alarm%": [
+    13.874191651969431,
+    1.0342511514261712
+   ],
+   "imminent warned%": [
+    71.55038759689921,
+    1.0981152124483657
+   ],
+   "imminent survivors alarm%": [
+    22.857142857142858,
+    1.2561485860426553
+   ],
+   "imminent payload warned%": [
+    24.637681159420293,
+    2.0495848730044846
+   ]
+  },
+  "64  all robot-side signals": {
+   "n": 5,
+   "AUROC 1s": [
+    0.9403103367030793,
+    0.0032951353107488
+   ],
+   "AUROC 3s": [
+    0.8346674547793871,
+    0.005088536817564444
+   ],
+   "caution warned%": [
+    96.69767441860465,
+    0.44558473994418324
+   ],
+   "caution healthy alarm%": [
+    13.597883597883598,
+    2.424258330290805
+   ],
+   "imminent warned%": [
+    72.41860465116278,
+    0.5197846392012501
+   ],
+   "imminent survivors alarm%": [
+    24.35164835164835,
+    0.8725025600562292
+   ],
+   "imminent payload warned%": [
+    27.82608695652174,
+    5.897678246195885
+   ]
+  },
+  "52  64 without torque": {
+   "n": 1,
+   "AUROC 1s": [
+    0.9431401905942649,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.8372361528396706,
+    NaN
+   ],
+   "caution warned%": [
+    97.20930232558139,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    12.257495590828924,
+    NaN
+   ],
+   "imminent warned%": [
+    70.7751937984496,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    21.75824175824176,
+    NaN
+   ],
+   "imminent payload warned%": [
+    26.08695652173913,
+    NaN
+   ]
+  },
+  "60  64 without foot contact": {
+   "n": 1,
+   "AUROC 1s": [
+    0.9352000914375332,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.8321888644830376,
+    NaN
+   ],
+   "caution warned%": [
+    95.65891472868216,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    8.55379188712522,
+    NaN
+   ],
+   "imminent warned%": [
+    72.40310077519379,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    24.835164835164836,
+    NaN
+   ],
+   "imminent payload warned%": [
+    26.08695652173913,
+    NaN
+   ]
+  },
+  "52  64 without action": {
+   "n": 1,
+   "AUROC 1s": [
+    0.9384493373338711,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.8361424338917043,
+    NaN
+   ],
+   "caution warned%": [
+    97.36434108527132,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    15.696649029982362,
+    NaN
+   ],
+   "imminent warned%": [
+    68.83720930232559,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    20.87912087912088,
+    NaN
+   ],
+   "imminent payload warned%": [
+    34.78260869565217,
+    NaN
+   ]
+  },
+  "61  64 without command": {
+   "n": 1,
+   "AUROC 1s": [
+    0.9387540453146725,
+    NaN
+   ],
+   "AUROC 3s": [
+    0.8210479769272693,
+    NaN
+   ],
+   "caution warned%": [
+    95.50387596899225,
+    NaN
+   ],
+   "caution healthy alarm%": [
+    16.225749559082892,
+    NaN
+   ],
+   "imminent warned%": [
+    70.31007751937985,
+    NaN
+   ],
+   "imminent survivors alarm%": [
+    20.87912087912088,
+    NaN
+   ],
+   "imminent payload warned%": [
+    21.73913043478261,
+    NaN
+   ]
+  },
+  "68  ORACLE (+ body speed, height)": {
+   "n": 3,
+   "AUROC 1s": [
+    0.9421001585388056,
+    0.002974223364683552
+   ],
+   "AUROC 3s": [
+    0.838163583929833,
+    0.004892108538297609
+   ],
+   "caution warned%": [
+    95.81395348837209,
+    1.0186254958360188
+   ],
+   "caution healthy alarm%": [
+    13.256907701352143,
+    4.284137419590138
+   ],
+   "imminent warned%": [
+    71.75710594315245,
+    0.9395172590541575
+   ],
+   "imminent survivors alarm%": [
+    22.71062271062271,
+    1.3938679553436237
+   ],
+   "imminent payload warned%": [
+    26.08695652173913,
+    3.5499851344683755
+   ]
+  }
+ }
+}

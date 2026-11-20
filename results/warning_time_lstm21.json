@@ -1,0 +1,86 @@
+{
+ "model": "lstm21",
+ "caution_thr": 0.2080527691097741,
+ "imminent_thr": 0.5,
+ "stride": 1,
+ "sets": {
+  "Isaac validation falls": {
+   "Caution (fall within 3 s)": {
+    "falls": 400,
+    "warned_%": 100.0,
+    "ci95_%": [
+     99.04873594003195,
+     100.0
+    ],
+    "median_lead_s": 1.5299999999999998,
+    "ge_0.5s_%": 88.0,
+    "ge_1s_%": 66.5,
+    "ge_2s_%": 41.0
+   },
+   "Imminent (fall within 1 s)": {
+    "falls": 400,
+    "warned_%": 94.0,
+    "ci95_%": [
+     91.22765567969421,
+     95.9352319475339
+    ],
+    "median_lead_s": 0.35999999999999943,
+    "ge_0.5s_%": 33.75,
+    "ge_1s_%": 15.0,
+    "ge_2s_%": 6.0
+   }
+  },
+  "MuJoCo tipping falls": {
+   "Caution (fall within 3 s)": {
+    "falls": 400,
+    "warned_%": 100.0,
+    "ci95_%": [
+     99.04873594003195,
+     100.0
+    ],
+    "median_lead_s": 1.67,
+    "ge_0.5s_%": 92.75,
+    "ge_1s_%": 70.75,
+    "ge_2s_%": 41.75
+   },
+   "Imminent (fall within 1 s)": {
+    "falls": 400,
+    "warned_%": 96.75,
+    "ci95_%": [
+     94.51953401262605,
+     98.09103409130383
+    ],
+    "median_lead_s": 0.39999999999999947,
+    "ge_0.5s_%": 40.0,
+    "ge_1s_%": 16.75,
+    "ge_2s_%": 6.25
+   }
+  },
+  "MuJoCo sinking falls": {
+   "Caution (fall within 3 s)": {
+    "falls": 400,
+    "warned_%": 95.5,
+    "ci95_%": [
+     92.99947204383811,
+     97.13487766159096
+    ],
+    "median_lead_s": 1.5899999999999999,
+    "ge_0.5s_%": 88.0,
+    "ge_1s_%": 70.5,
+    "ge_2s_%": 34.0
+   },
+   "Imminent (fall within 1 s)": {
+    "falls": 400,
+    "warned_%": 36.5,
+    "ci95_%": [
+     31.93114328639272,
+     41.32569800979866
+    ],
+    "median_lead_s": 0.23000000000000043,
+    "ge_0.5s_%": 12.0,
+    "ge_1s_%": 5.75,
+    "ge_2s_%": 2.0
+   }
+  }
+ }
+}

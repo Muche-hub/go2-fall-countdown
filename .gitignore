@@ -8,3 +8,6 @@ results/
 *.png
 __pycache__/
 *.pyc
+
+# the paper folder is tracked, figures included
+!paper/**/*.png

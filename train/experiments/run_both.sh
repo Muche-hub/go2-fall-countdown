@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run_both.sh - item 11: train on BOTH simulators, test on a held-out MuJoCo half (about 1.5-2 h)
 #
-#   cd ~/go2_fall_countdown && systemd-inhibit --what=sleep:idle --why="training" bash train/run_both.sh
+#   cd ~/go2_fall_countdown && systemd-inhibit --what=sleep:idle --why="training" bash train/experiments/run_both.sh
 #
 # New files only: data/both_cache, results/both/*, and new metrics_<tag>.json files next to the old models
 # (old metrics files are never changed).  Isaac locked test set: NOT opened.

@@ -153,7 +153,7 @@ for row, key in enumerate(("A", "B")):
     cb.set_label("drop in predicted fall chance\nwhen hidden [percentage points]")
 fig.suptitle(f"What the fall predictor relies on (occlusion sensitivity, {a.model}: "
              f"{len(pred.signals)} inputs)", fontsize=13, x=0.01, ha="left")
-odir = os.path.join(ROOT, "paper_figures", "v2")
+odir = os.path.join(ROOT, "paper", "figures", "v2")
 os.makedirs(odir, exist_ok=True)
 for ext in ("png", "pdf"):
     fig.savefig(os.path.join(odir, f"fig13_importance_time_{a.model}.{ext}"), dpi=200)
@@ -166,4 +166,4 @@ for lab in R:
     top = np.argsort(-B)[:3]
     print(f"  {lab:24s} " + ",  ".join(f"{names[i]} {B[i]:.1f} pp" for i in top)
           + f"   (model's average chance for the true fall time: {np.mean(R[lab]['base_B']):.0f} %)")
-print(f"\nsaved paper_figures/v2/fig13_importance_time_{a.model}.png/.pdf and results/importance_time_{a.model}.json")
+print(f"\nsaved paper/figures/v2/fig13_importance_time_{a.model}.png/.pdf and results/importance_time_{a.model}.json")

@@ -14,7 +14,7 @@ A healthy robot must NEVER fall; the batch report prints healthy falls per terra
 
 Run from ~/unitree_rl_lab, for example:
   cd ~/unitree_rl_lab && ~/isaaclab/IsaacLab/isaaclab.sh -p ~/go2_fall_countdown/isaac/record_countdown.py \
-      --checkpoint /home/muche/unitree_rl_lab/logs/rsl_rl/unitree_go2_final/2026-10-25_10-00-28/model_15998.pt \
+      --checkpoint ~/unitree_rl_lab/logs/rsl_rl/unitree_go2_final/2026-10-25_10-00-28/model_15998.pt \
       --batches 4 --out ~/go2_fall_countdown/data/sample --rec_seed 1001
 """
 import argparse

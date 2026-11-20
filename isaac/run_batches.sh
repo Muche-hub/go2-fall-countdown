@@ -12,7 +12,7 @@ NB=${3:?give the number of batches}
 FIRST=${4:-0}
 shift $(( $# < 4 ? $# : 4 ))
 CKPT=~/go2_fall_countdown/checkpoint/model_15998.pt
-[ -f "$CKPT" ] || CKPT=/home/muche/unitree_rl_lab/logs/rsl_rl/unitree_go2_final/2026-10-25_10-00-28/model_15998.pt
+[ -f "$CKPT" ] || CKPT=${GO2_POLICY_CKPT:-$HOME/unitree_rl_lab/logs/rsl_rl/unitree_go2_final/2026-10-25_10-00-28/model_15998.pt}
 mkdir -p "$OUT"
 LOG="$OUT/record_log.txt"
 cd ~/unitree_rl_lab

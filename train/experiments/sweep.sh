@@ -2,7 +2,7 @@
 # sweep.sh - LSTM tuning runs on the VALIDATION split (3 s labels, 2 s window). Locked set is never touched.
 # Selection rule, fixed before looking at results: lowest validation log-loss.
 #
-#   bash ~/go2_fall_countdown/train/sweep.sh
+#   bash ~/go2_fall_countdown/train/experiments/sweep.sh
 #
 # Each line: run tag, then the settings that differ from the defaults
 # (defaults: hidden 64, layers 2, dropout 0.1, weight decay 1e-4, no noise).

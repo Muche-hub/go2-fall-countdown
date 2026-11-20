@@ -9,7 +9,7 @@ import os
 import numpy as np
 import torch
 
-SRC = "/home/muche/unitree_rl_lab/logs/rsl_rl/unitree_go2_final/2026-10-25_10-00-28/exported/policy.pt"
+SRC = os.environ.get("GO2_POLICY_PT", os.path.expanduser("~/unitree_rl_lab/logs/rsl_rl/unitree_go2_final/2026-10-25_10-00-28/exported/policy.pt"))
 OUT = os.path.expanduser("~/go2_fall_countdown/mujoco/policy_15998.npz")
 
 p = torch.jit.load(SRC, map_location="cpu").eval()

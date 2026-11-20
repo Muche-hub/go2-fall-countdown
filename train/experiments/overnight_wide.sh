@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # overnight_wide.sh - "more sensors" study: does the predictor get better with 45 / 49 / 64 signals than with 33?
 #
-#   cd ~/go2_fall_countdown && systemd-inhibit --what=sleep:idle --why="overnight training" bash train/overnight_wide.sh
+#   cd ~/go2_fall_countdown && systemd-inhibit --what=sleep:idle --why="overnight training" bash train/experiments/overnight_wide.sh
 #
 # * New files only: data/full_cache68, data/mujoco_cache68, results/wide/*.  Nothing old is changed or re-scored.
 # * Isaac numbers = validation; MuJoCo = zero-shot.  The LOCKED test set is NOT opened.

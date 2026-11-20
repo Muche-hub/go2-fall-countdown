@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # rescore.sh - score the 10 final runs again on VALIDATION with the new scoring
 # (two-level alarm, after-cause scores). No retraining. Then print the paper table.
-#   bash ~/go2_fall_countdown/train/rescore.sh
+#   bash ~/go2_fall_countdown/train/experiments/rescore.sh
 set -u
 cd ~/go2_fall_countdown
 PY=~/isaaclab/IsaacLab/isaaclab.sh

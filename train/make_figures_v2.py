@@ -1,5 +1,5 @@
-"""make_figures_v2.py - second set of paper figures (steps 2-6). Writes to paper_figures/v2/ and never
-touches the first set in paper_figures/.
+"""make_figures_v2.py - second set of paper figures (steps 2-6). Writes to paper/figures/v2/ and never
+touches the first set in paper/figures/v1/.
 
     python train/make_figures_v2.py
 
@@ -24,7 +24,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_figures as mf  # noqa: E402
 
-mf.OUT = os.path.join(mf.ROOT, "paper_figures", "v2")
+mf.OUT = os.path.join(mf.ROOT, "paper", "figures", "v2")
 RES = mf.RES
 BLUE, ORANGE, GREEN, INK, INK2, GRID = "#2a78d6", "#eb6834", "#1baf7a", mf.INK, mf.INK2, mf.GRID
 STYLE = {   # name: (runs, colour, line style, marker)
@@ -322,7 +322,7 @@ def main():
             print(f"  {f.__name__} FAILED: {ex}")
         plt.close("all")
     table_v2()
-    print(f"\nall v2 figures in {mf.OUT}  (the first set in paper_figures/ is unchanged)")
+    print(f"\nall v2 figures in {mf.OUT}  (the first set in paper/figures/v1/ is unchanged)")
 
 
 if __name__ == "__main__":

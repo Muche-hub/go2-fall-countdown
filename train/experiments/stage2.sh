@@ -6,7 +6,7 @@
 #   D) robustness: score models on validation data with added sensor noise (x1, x2)
 #   E) the chosen LSTM with the 5 s labels
 #
-#   bash ~/go2_fall_countdown/train/stage2.sh
+#   bash ~/go2_fall_countdown/train/experiments/stage2.sh
 #
 # Chosen LSTM (lowest validation loss in the sweep, rule fixed beforehand):
 #   hidden 64, 2 layers, dropout 0.3, weight decay 1e-3, training noise x1

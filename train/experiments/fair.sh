@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # fair.sh - (A) fair comparison under MATCHED conditions and (B) the model for the real robot. ~3 hours.
-#   cd ~/go2_fall_countdown && systemd-inhibit --what=sleep:idle --why="training" bash train/fair.sh
+#   cd ~/go2_fall_countdown && systemd-inhibit --what=sleep:idle --why="training" bash train/experiments/fair.sh
 # A) clean -> clean : every model trained without noise, tested on clean data
 #    noisy -> noisy : every model trained with noise x1, tested with the same noise x1 (fixed seed, same for all)
 #    New runs needed: clean LSTM seeds 1-4, clean MLP and TCN (5 seeds), noise-trained LogReg and tilt rule (5 seeds).

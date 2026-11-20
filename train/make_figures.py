@@ -2,7 +2,7 @@
 
     python train/make_figures.py
 
-Writes ~/go2_fall_countdown/paper_figures/:
+Writes ~/go2_fall_countdown/paper/figures/v1/:
   fig1_lead_time        AUROC and AP vs lead time, LSTM vs logistic regression (locked test, mean +- SD, 5 seeds)
   fig2_calibration      reliability diagrams at 1 s and 3 s (locked test, seed 0)
   fig3_countdown        predicted countdown vs true time to fall, and share called 'safe' (locked test, seed 0)
@@ -32,7 +32,7 @@ import evaluate as ev  # noqa: E402
 
 ROOT = os.path.expanduser("~/go2_fall_countdown")
 RES = f"{ROOT}/results"
-OUT = f"{ROOT}/paper_figures"
+OUT = f"{ROOT}/paper/figures/v1"
 TEST_CACHE, TEST_LABELS = f"{ROOT}/data/locked_cache", "locked_labels"
 
 LSTM_RUNS = ["tune/h64_d03_wd1e-3_n1"] + [f"seeds/lstm_s{s}" for s in range(1, 5)]

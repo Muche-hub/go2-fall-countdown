@@ -3,7 +3,7 @@
 **A continuous fall countdown for the Unitree Go2 quadruped: every 20 ms, the chance of a fall within the next 0.1 … 3.0 s, from the robot's own body sensors.**
 
 <p align="center">
-  <img src="paper_figures/v2/fig15_method_overview.png" width="900" alt="Method overview">
+  <img src="paper/figures/v2/fig15_method_overview.png" width="900" alt="Method overview">
 </p>
 
 Instead of a single "about to fall: yes / no" classifier with one fixed warning window, the model predicts a
@@ -26,7 +26,7 @@ Instead of a single "about to fall: yes / no" classifier with one fixed warning 
 | Known limit | "sinking" falls (legs give way, trunk drops) are hard: IMMINENT catches ≈ 38 % in MuJoCo (49 % after training on both simulators) vs ≈ 96 % of tipping falls |
 
 <p align="center">
-  <img src="paper_figures/v2/fig18_sim2sim_summary.png" width="900" alt="Isaac vs MuJoCo">
+  <img src="paper/figures/v2/fig18_sim2sim_summary.png" width="900" alt="Isaac vs MuJoCo">
 </p>
 
 ## How it works
@@ -50,32 +50,30 @@ Instead of a single "about to fall: yes / no" classifier with one fixed warning 
 ## Repository layout
 
 ```
-isaac/            Isaac Lab recorder (record_countdown.py) and batch runner
-tools/            survival labels (labels.py, build_labels.py), data checks
-train/            data cache, models (LSTM, TCN, MLP, LogReg, tilt rule), training, scoring, statistics,
-                  figures, experiment scripts (baselines, ablation, leave-one-out, noise, locked test)
-                  *_wide.*  : 33 vs 64 sensor-signal study
-                  *_both.*  : training on Isaac + MuJoCo
-mujoco/           MuJoCo port of the robot, terrains and fault recipe; zero-shot scoring and analysis;
-                  NumPy predictor (CPU, no PyTorch); demo video and interactive live demo;
-                  warning time, CPU speed, threshold re-tuning, importance heat maps, reflex test,
-                  paper figures 13–18
-mujoco/dev/       diagnostics used while porting to MuJoCo (gyro, physics settings, hidden scene obstacles)
-paper_figures/    figures and LaTeX tables (v1; v2 = current set)
-paper_results/    CSV summaries of the Isaac runs
-results/          JSON / text summaries of every experiment (the numbers quoted in the paper)
-from_old/         reference copies from the earlier fall-prediction project (old recorder, walking-policy
-                  environment config)
+isaac/            1. record the data in Isaac Lab
+tools/            2. survival labels, data checks, collect_paper.py
+train/            3. data cache, models, training, scoring, statistics, tables, figures
+  experiments/       the experiment scripts (tuning, baselines, ablation, leave-one-out, locked test, ...)
+mujoco/           4. second simulator: zero-shot test, demos, warning time, speed, reflex, figures 15-18
+  dev/               diagnostics used while porting to MuJoCo
+paper/            everything the paper uses
+  figures/v2/        current figures and LaTeX table      (v1/ = first set, kept)
+  numbers/           result summaries: isaac/, mujoco/, studies/, reflex/
+archive/          reference copies from the earlier fall-prediction project
 ```
 
-Data, model checkpoints, caches and videos are **not** in this repository (they stay local; see `.gitignore`).
+Every folder has its own README listing its files. **Looking for a number from the paper?** It is in
+`paper/numbers/` (see `paper/README.md` for which file holds what).
+
+Data, model checkpoints, caches, per-run outputs (`results/`) and videos stay local and are not in this repository.
 
 ## Reproducing
 
 Requirements: Ubuntu, an NVIDIA GPU, [Isaac Lab](https://github.com/isaac-sim/IsaacLab) with
 [unitree_rl_lab](https://github.com/unitreerobotics/unitree_rl_lab) (recording and training), and a separate
-Python with the packages in `requirements.txt` (MuJoCo part). Paths assume the project lives in
-`~/go2_fall_countdown`; `PY=~/isaaclab/IsaacLab/isaaclab.sh`.
+Python with the packages in `requirements.txt` (MuJoCo part; tested with MuJoCo 3.9.0, NumPy 1.26). Paths assume
+the project lives in `~/go2_fall_countdown`; `PY=~/isaaclab/IsaacLab/isaaclab.sh`; the walking-policy checkpoint
+is found through `GO2_POLICY_CKPT` / `GO2_POLICY_PT` (defaults under `~/unitree_rl_lab/logs/`).
 
 ```bash
 # 1. record (Isaac Lab): training set and locked test set
@@ -87,32 +85,34 @@ $PY -p tools/build_labels.py data/full
 $PY -p tools/build_labels.py data/full --horizon 5
 $PY -p train/prepare.py --data data/full --labels full_labels,full_labels_5s --out data/full_cache
 
-# 3. train and compare (each script trains, then scores on validation)
-bash train/stage2.sh        # LSTM settings, window length, 5 seeds
-bash train/baselines.sh     # TCN, MLP, tilt rule
-bash train/fair.sh          # equal-footing comparison, robot-only 21-signal model
-bash train/overnight.sh     # sensor ablation, leave-one-out, realistic sensor corruption
+# 3. train and compare (each script trains, then scores on validation; locked set untouched)
+bash train/experiments/sweep.sh             # LSTM tuning (validation only)
+bash train/experiments/stage2.sh            # window length, seeds 1-4, sensor-noise robustness
+bash train/experiments/baselines.sh         # TCN, MLP, tilt rule
+bash train/experiments/fair.sh              # equal-footing comparison, robot-only 21-signal model
+bash train/experiments/overnight.sh         # sensor ablation, leave-one-out, realistic sensor corruption
 
 # 4. the one-time locked test, statistics and figures
-bash train/locked_test.sh
+bash train/experiments/locked_test.sh
 
 # 5. MuJoCo sim-to-sim (zero-shot)
-$PY -p mujoco/export_policy.py            # walking policy -> NumPy
-$PY -p mujoco/export_predictor.py         # predictors -> NumPy (checked against PyTorch)
-python3 mujoco/check_terrain.py           # healthy robots must not fall
+$PY -p mujoco/export_policy.py              # walking policy -> NumPy
+$PY -p mujoco/export_predictor.py           # predictors -> NumPy (checked against PyTorch)
+python3 mujoco/check_terrain.py             # healthy robots must not fall
 python3 mujoco/record_mujoco.py --out data/mujoco --n 2880 --rec_seed 7002
 $PY -p mujoco/score_mujoco.py && $PY -p mujoco/analyze_mujoco.py
 
 # 6. extra studies
 python3 mujoco/warning_time.py; python3 mujoco/speed_test.py --threads 1; python3 mujoco/retune_thresholds.py
-bash train/overnight_wide.sh              # 33 vs 64 signals
-bash train/run_both.sh                    # train on both simulators
-python3 mujoco/reflex_test.py             # alarm-triggered reflex, paired episodes
-python3 mujoco/paper_figs.py              # figures 15-18
+bash train/experiments/overnight_wide.sh    # 33 vs 64 signals
+bash train/experiments/run_both.sh          # train on both simulators
+python3 mujoco/reflex_test.py               # alarm-triggered reflex, paired episodes
+python3 mujoco/paper_figs.py                # figures 15-18
+python3 tools/collect_paper.py              # copy the summaries into paper/numbers/
 
 # demos
-python3 mujoco/demo_video.py              # narrated video of 7 scenarios
-python3 mujoco/live_demo.py               # interactive: P push, W weight, S slip, M weak motor, D delay
+python3 mujoco/demo_video.py                # narrated video of 7 scenarios
+python3 mujoco/live_demo.py                 # interactive: P push, W weight, S slip, M weak motor, D delay
 ```
 
 ## Status

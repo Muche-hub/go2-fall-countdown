@@ -2,7 +2,7 @@
 # overnight.sh - runs steps 2-6 one after the other (about 7-8 hours). Nothing here records new data,
 # changes the main models, or re-chooses their thresholds; the locked test set only scores fixed models.
 #
-#   cd ~/go2_fall_countdown && systemd-inhibit --what=sleep:idle --why="overnight training" bash train/overnight.sh
+#   cd ~/go2_fall_countdown && systemd-inhibit --what=sleep:idle --why="overnight training" bash train/experiments/overnight.sh
 #
 # Everything is logged to results/overnight_log.txt; the final tables go to results/overnight_summary.txt.
 # If one part fails, the others still run. Safe to restart: finished runs are skipped.
@@ -61,7 +61,7 @@ echo "smoke summary: baselines=$S_BASE ablation=$S_ABL leave-one-out=$S_LOO robu
 
 # ---------------- 1) step 2: baselines ----------------
 stamp "step 2: baselines (MLP, TCN, tilt rule)"
-if [ $S_BASE = 1 ]; then bash train/baselines.sh 2>&1 | grep -E "=====|chosen|Error|Traceback|^epoch +[0-9]+ .*best" | grep -v "^epoch" ; else echo "skipped (smoke test failed)"; fi
+if [ $S_BASE = 1 ]; then bash train/experiments/baselines.sh 2>&1 | grep -E "=====|chosen|Error|Traceback|^epoch +[0-9]+ .*best" | grep -v "^epoch" ; else echo "skipped (smoke test failed)"; fi
 
 # ---------------- 2) step 3: sensor ablation ----------------
 stamp "step 3: sensor ablation"

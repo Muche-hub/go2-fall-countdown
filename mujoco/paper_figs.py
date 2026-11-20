@@ -10,7 +10,7 @@
 
 Reads only existing results / recordings: no training, no thresholds changed, no locked data opened
 (the Isaac test numbers come from the saved stats_test.json / metrics_test.json files).
-Output: paper_figures/v2/<name>.png and .pdf
+Output: paper/figures/v2/<name>.png and .pdf
 """
 import argparse
 import csv
@@ -31,7 +31,7 @@ import common_eval as ce  # noqa: E402
 from np_predictor import NumpyLSTM  # noqa: E402
 
 ROOT, R = ce.ROOT, os.path.join(ce.ROOT, "results")
-OUT = os.path.join(ROOT, "paper_figures", "v2")
+OUT = os.path.join(ROOT, "paper", "figures", "v2")
 os.makedirs(OUT, exist_ok=True)
 
 INK, INK2, GRID = "#1f1f1f", "#5a5a5a", "#e3e3e3"
@@ -52,7 +52,7 @@ def save(fig, name):
     for ext in ("png", "pdf"):
         fig.savefig(os.path.join(OUT, f"{name}.{ext}"), dpi=220, bbox_inches="tight")
     plt.close(fig)
-    print(f"  saved paper_figures/v2/{name}.png / .pdf")
+    print(f"  saved paper/figures/v2/{name}.png / .pdf")
 
 
 def letter(ax, s):

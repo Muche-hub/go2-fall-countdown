@@ -3,7 +3,7 @@
 # Everything (model, settings, window, thresholds, alarm rules) was fixed on validation and is
 # tagged in git as 'final-val' BEFORE this runs. Thresholds come unchanged from each run's operating.json.
 #
-#   bash ~/go2_fall_countdown/train/locked_test.sh
+#   bash ~/go2_fall_countdown/train/experiments/locked_test.sh
 set -u
 cd ~/go2_fall_countdown
 PY=~/isaaclab/IsaacLab/isaaclab.sh

@@ -10,7 +10,7 @@ Three sets of falls:
   MuJoCo tipping falls     (zero-shot, thresholds unchanged)
   MuJoCo sinking falls     (zero-shot, thresholds unchanged)
 Figure: "share of falls that were warned at least x seconds ahead" for both alarm levels.
-Output: paper_figures/v2/fig14_warning_time_<model>.png/.pdf  and  results/warning_time_<model>.json
+Output: paper/figures/v2/fig14_warning_time_<model>.png/.pdf  and  results/warning_time_<model>.json
 No training, no thresholds changed, no locked data.
 """
 import argparse
@@ -120,7 +120,7 @@ axs[0].set_ylabel("share of falls warned in time [%]")
 axs[0].legend(loc="lower left", fontsize=9, frameon=False)
 fig.suptitle(f"How early does the alarm come?  ({a.model}, thresholds never changed for MuJoCo)", x=0.01, ha="left", fontsize=12)
 fig.tight_layout(rect=(0, 0, 1, 0.94))
-od = os.path.join(ce.ROOT, "paper_figures", "v2")
+od = os.path.join(ce.ROOT, "paper", "figures", "v2")
 os.makedirs(od, exist_ok=True)
 for ext in ("png", "pdf"):
     fig.savefig(os.path.join(od, f"fig14_warning_time_{a.model}.{ext}"), dpi=200)

@@ -5,7 +5,7 @@
 #   Tilt : physics rule from current tilt angle + tilt rate (threshold chosen on validation)
 # MLP and TCN get the LSTM's regularisation (dropout 0.3, weight decay 1e-3, training noise x1) and a
 # small width sweep on VALIDATION (lowest validation loss wins, same rule as for the LSTM).
-#   bash ~/go2_fall_countdown/train/baselines.sh
+#   bash ~/go2_fall_countdown/train/experiments/baselines.sh
 set -u
 cd ~/go2_fall_countdown
 PY=~/isaaclab/IsaacLab/isaaclab.sh

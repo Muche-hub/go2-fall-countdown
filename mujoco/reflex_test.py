@@ -50,6 +50,7 @@ ap.add_argument("--rec_seed", type=int, default=9301, help="new seed: never used
 ap.add_argument("--model", default="lstm21")
 ap.add_argument("--workers", type=int, default=max(1, min(16, (os.cpu_count() or 2) - 2)))
 ap.add_argument("--summary_only", action="store_true")
+ap.add_argument("--add", action="store_true", help="run only conditions missing from the saved rows file and merge them in")
 args = ap.parse_args()
 OUTD = os.path.join(ROOT, "results", "reflex")
 ROWS = os.path.join(OUTD, f"reflex_{args.model}_rows.csv")
@@ -62,9 +63,16 @@ CONDS = [dict(name="STOP  @ imminent", reflex="stop", trig="imminent", lat=0),
          dict(name="BRACE @ imminent +0.2 s delay", reflex="brace", trig="imminent", lat=10),
          dict(name="ORACLE STOP  1.0 s before", reflex="stop", trig="oracle", lead=50),
          dict(name="ORACLE BRACE 1.0 s before", reflex="brace", trig="oracle", lead=50),
-         dict(name="ORACLE BRACE 0.5 s before", reflex="brace", trig="oracle", lead=25)]
+         dict(name="ORACLE BRACE 0.5 s before", reflex="brace", trig="oracle", lead=25),
+         # combined reflex: STOP as soon as CAUTION is on (safe, early); add BRACE only if IMMINENT also switches on
+         dict(name="COMBO STOP@caution+BRACE@imminent", reflex="combo", trig="caution", lat=0),
+         dict(name="COMBO ... +0.1 s delay", reflex="combo", trig="caution", lat=5)]
 for c in CONDS:
     c.setdefault("lat", 0)
+    if c["reflex"] == "combo":
+        c["chans"] = {"stop": "caution", "brace": "imminent"}
+    else:
+        c["chans"] = {c["reflex"]: c["trig"]}
 MIN_ON, OFF_HOLD, RAMP_IN, RAMP_OUT = 50, 50, 5, 15          # steps of 20 ms
 
 
@@ -167,6 +175,8 @@ import go2_mj as g  # noqa: E402
 from np_predictor import NumpyLSTM  # noqa: E402
 
 PRED = NumpyLSTM(os.path.join(HERE, "predictors", f"{args.model}.npz"))
+ADD = args.add
+TODO = list(CONDS)
 #                hips (outwards)            thighs (more bent)        calves (more bent)  -> wider, about 4 cm lower
 BRACE = g.DEFAULT + np.array([0.15, -0.15, 0.15, -0.15, 0.15, 0.15, 0.15, 0.15, -0.25, -0.25, -0.25, -0.25])
 A_BRACE = (BRACE - g.DEFAULT) / g.ACTION_SCALE
@@ -187,13 +197,17 @@ class Alarm:
 
 
 def simulate(i, terrain, group, cond=None, oracle_step=None):
+    """cond['chans'] = {'stop': level, 'brace': level}: each reflex part has its own trigger level
+    (caution / imminent / oracle).  A single reflex = one channel, exactly as in the first version."""
     sim = rm.get_sim(terrain)
     pol = sim.policy
     buf, al = [], {"caution": Alarm(PRED.caution_thr), "imminent": Alarm(PRED.imminent_thr)}
     first = {"caution": None, "imminent": None}
-    R = dict(pending=oracle_step, active=False, since=None, off_since=None, w=0.0, saved=None, n_active=0, trig_k=None, n_trig=0)
-    level = cond["trig"] if cond else None
-    reflex = cond["reflex"] if cond else None
+    chans = cond["chans"] if cond else {}
+    lat = cond["lat"] if cond else 0
+    ch = {name: dict(level=lv, pending=(oracle_step if lv == "oracle" else None), active=False, since=None,
+                     off_since=None, saved=None) for name, lv in chans.items()}
+    R = dict(w=0.0, n_active=0, trig_k=None, n_trig=0)
 
     def policy(obs):
         a = pol(obs)
@@ -207,42 +221,47 @@ def simulate(i, terrain, group, cond=None, oracle_step=None):
         buf.append(np.concatenate([s["gyro"], s["acc"], s["proj_grav"], s["joint_pos"], s["joint_vel"]]))
         if len(buf) > PRED.win:
             buf.pop(0)
-        on = {}
+        on, rose = {}, {}
         if len(buf) == PRED.win:
             D = PRED.danger(np.asarray(buf)[:, PRED.cols][None])
             C = 1.0 - np.cumprod(1.0 - D, axis=1)
             for name, col in (("caution", -1), ("imminent", 9)):
                 was = al[name].on
                 on[name] = al[name].update(float(C[0, col]))
+                rose[name] = on[name] and not was
                 if on[name] and first[name] is None:
                     first[name] = k
-                if name == level and on[name] and not was and not R["active"] and R["pending"] is None:
-                    R["pending"] = k + 1 + cond["lat"]                  # reflex acts from the NEXT control step
-        if R["pending"] is not None and k >= R["pending"] and not R["active"]:
-            R.update(active=True, since=k, pending=None, off_since=None)
-            R["n_trig"] += 1
-            R["trig_k"] = k if R["trig_k"] is None else R["trig_k"]
-            if reflex == "stop":
-                R["saved"] = (sim.cmd_xy.copy(), sim.heading)
-                sim.cmd_xy = np.zeros(2)
-                sim.heading = sim.yaw()
-        if R["active"]:
+        any_active = False
+        for name, c in ch.items():
+            if c["level"] != "oracle" and rose.get(c["level"]) and not c["active"] and c["pending"] is None:
+                c["pending"] = k + 1 + lat                         # reflex acts from the NEXT control step
+            if c["pending"] is not None and k >= c["pending"] and not c["active"]:
+                c.update(active=True, since=k, pending=None, off_since=None)
+                R["n_trig"] += 1
+                R["trig_k"] = k if R["trig_k"] is None else R["trig_k"]
+                if name == "stop":
+                    c["saved"] = (sim.cmd_xy.copy(), sim.heading)
+                    sim.cmd_xy = np.zeros(2)
+                    sim.heading = sim.yaw()
+            if c["active"]:
+                if c["level"] != "oracle":                        # oracle reflex stays on to the end
+                    if on.get(c["level"], False):
+                        c["off_since"] = None
+                    elif c["off_since"] is None:
+                        c["off_since"] = k
+                    if k - c["since"] >= MIN_ON and c["off_since"] is not None and k - c["off_since"] >= OFF_HOLD:
+                        c["active"] = False
+                        if name == "stop":
+                            sim.cmd_xy, sim.heading = c["saved"]
+            any_active = any_active or c["active"]
+        if any_active:
             R["n_active"] += 1
-            if level != "oracle":                                         # oracle reflex stays on to the end
-                if on.get(level, False):
-                    R["off_since"] = None
-                elif R["off_since"] is None:
-                    R["off_since"] = k
-                if k - R["since"] >= MIN_ON and R["off_since"] is not None and k - R["off_since"] >= OFF_HOLD:
-                    R["active"] = False
-                    if reflex == "stop":
-                        sim.cmd_xy, sim.heading = R["saved"]
-        if reflex == "brace":
-            R["w"] = min(1.0, R["w"] + 1.0 / RAMP_IN) if R["active"] else max(0.0, R["w"] - 1.0 / RAMP_OUT)
+        if "brace" in ch:
+            R["w"] = min(1.0, R["w"] + 1.0 / RAMP_IN) if ch["brace"]["active"] else max(0.0, R["w"] - 1.0 / RAMP_OUT)
         return orig(sim, push_body)
 
     sim.step = step
-    if reflex == "brace":
+    if "brace" in ch:
         sim.policy = policy
     try:
         kind, row = rm.run_episode((i, terrain, group))
@@ -269,8 +288,8 @@ def job(item):
     base = simulate(i, terrain, group)
     if base["kind"] != "ok":
         return []
-    rows = [dict(meta, cond="none", **base)]
-    for c in CONDS:
+    rows = [] if ADD else [dict(meta, cond="none", **base)]
+    for c in TODO:
         if c["trig"] == "oracle":
             if not base["fell"]:
                 continue
@@ -278,7 +297,7 @@ def job(item):
             if ks < PRED.win:
                 continue
             r = simulate(i, terrain, group, c, oracle_step=ks)
-        elif base[f"first_{c['trig']}"] is None:
+        elif all(base[f"first_{lv}"] is None for lv in c["chans"].values()):
             r = dict(base, n_trig=0, trig_t="", active_s=0.0)          # alarm never on -> identical to the baseline
         else:
             r = simulate(i, terrain, group, c)
@@ -296,6 +315,15 @@ def check(item):
 
 if __name__ == "__main__":
     os.makedirs(OUTD, exist_ok=True)
+    old_rows = []
+    if ADD:
+        old_rows = list(csv.DictReader(open(ROWS)))
+        have = {r["cond"] for r in old_rows}
+        TODO[:] = [c for c in CONDS if c["name"] not in have]
+        args.n = max(int(r["episode"]) for r in old_rows) + 1
+        print(f"--add: {len(old_rows)} saved rows; new conditions: {[c['name'] for c in TODO] or 'none'}")
+        if not TODO:
+            summarize(); sys.exit(0)
     plan = rm.make_plan(args.n, args.rec_seed, rm.A.healthy_frac)
     print(f"reflex test: {args.n} fresh episodes (seed {args.rec_seed}), model {args.model}, {len(CONDS)} reflex conditions, "
           f"{args.workers} CPU workers")
@@ -314,6 +342,7 @@ if __name__ == "__main__":
             if done % 25 == 0 or done == len(plan):
                 el = time.time() - t0
                 print(f"  {done}/{len(plan)} episodes   {el / 60:5.1f} min   (about {el / done * (len(plan) - done) / 60:4.0f} min left)", flush=True)
+    rows = old_rows + rows
     keys = sorted({k for r in rows for k in r}, key=lambda k: (k not in ("episode", "cond", "terrain", "group", "n_causes"), k))
     with open(ROWS, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=keys)

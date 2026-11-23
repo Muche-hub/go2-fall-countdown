@@ -95,6 +95,35 @@ It also writes `tests/data/runs.csv` from `episode_alarm_times.csv`, with the co
   - status against the traced alarm states;
   - warning times, including the three fixed values above.
 
+## Input checks (`src/go2countdown/data.py`)
+
+Ported from the old `src/go2fall/data.py`, with the same checks and messages, for 4 groups.
+
+- **Request groups:** `gyro` (n x 3), `acc` (n x 3), `proj_grav` (n x 3), `joint_pos` (n x 12), plus `rate_hz`, which must be 50. `stack_inputs` builds the (n, 21) float32 array.
+- **Rejected:**
+  - a missing group, a wrong width or ragged rows;
+  - unequal lengths;
+  - NaN, inf or a value too large for float32 (the message gives the step).
+
+  Keys that are not in the 4 groups (e.g. `joint_vel`) are ignored by `data.py`; the API's handling is decided in step 4.
+- **Lengths** (Rak, 23 Nov 2026): `/predict/run` takes 1 to 15,000 steps (`MAX_RUN_STEPS`); runs shorter than 100 steps come back all `warm`. `/predict/window` needs at least `WINDOW_STEPS` = 100; its maximum is set in step 4.
+- **Non-blocking warnings:**
+  - mean calf angle above -0.5 rad, which suggests joint offsets rather than absolute angles;
+  - mean proj_grav length outside 0.9-1.1, which suggests m/s^2.
+
+  Measured on the 30 fixtures, 23 Nov 2026:
+  - per-run mean calf angle -1.85 to -1.42 rad (the same with or without post-fall steps);
+  - per 100-step window -2.14 to -1.31 rad;
+  - proj_grav length exactly 1.000000 at every step (MuJoCo; the old Isaac runs were 0.971 to 1.024).
+
+  The fixtures never come near either limit, so `tests/test_data.py` tests the limits on changed copies of a fixture.
+- **One window, same chances:** `output.predict` on a 100-step window gives, in its last row, the full run's chances at that step, within 4.4e-16 over 462 windows (`tests/test_window.py`). So `/predict/window` needs no extra model code.
+
+## Notes for the page (step 6)
+
+1. CAUTION can be on with no countdown, because its threshold (0.208) is below the countdown's 0.5. In m00005, CAUTION is on from 5.06 to 5.18 s while the countdown says "not likely within 3 s". The wording must not look contradictory.
+2. Fall runs keep about 1 s (51 steps) of data after the fall, and the summary counts alarms on every step. So for a fall with no IMMINENT before the fall, the page could show a first IMMINENT after the robot is already down. In the fixtures this happens for m00534 (fall 10.06 s, first IMMINENT 10.12 s); m02226 and m02719, the other two falls without one, have none even after the fall. The page should cut fall runs at the fall time or label alarms after the fall.
+
 ## Model card numbers
 
 From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,816 Isaac episodes, simulation only). Not the README headline, which is lstm33. Section 6 is the two-level alarm we serve:
@@ -120,7 +149,7 @@ From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,
     src/go2countdown/__init__.py, data.py (input checks), output.py (status, chances, countdown, summary)
     models/lstm21.npz
     ui/app.py
-    tests/test_api.py, test_window.py, test_reference.py, tests/data/*.npz, tests/data/runs.csv, tests/data/traces/*.csv
+    tests/test_api.py, test_data.py, test_window.py, test_reference.py, tests/data/*.npz, tests/data/runs.csv, tests/data/traces/*.csv
     scripts/make_test_fixtures.py, measure_latency.py, scripts/checks/*
     Dockerfile.api, Dockerfile.ui, docker-compose.yml, .dockerignore
     requirements-serving.txt, requirements-ui.txt, requirements-dev.txt

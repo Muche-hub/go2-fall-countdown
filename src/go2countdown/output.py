@@ -36,19 +36,20 @@ def predict(model, x):
     return C, model.alarms(C)
 
 
+def step_status(warm, caution_on, imminent_on):
+    """Status of one step: warm, imminent, caution or safe (mujoco/demo_video.py:432)."""
+    if warm:
+        return "warm"
+    if imminent_on:
+        return "imminent"
+    if caution_on:
+        return "caution"
+    return "safe"
+
+
 def status(C, alarms):
-    """Status at each step: warm, imminent, caution or safe (mujoco/demo_video.py:432)."""
-    out = []
-    for i in range(len(C)):
-        if np.isnan(C[i, 0]):
-            out.append("warm")
-        elif alarms["imminent"][i]:
-            out.append("imminent")
-        elif alarms["caution"][i]:
-            out.append("caution")
-        else:
-            out.append("safe")
-    return out
+    """Status at each step of a run."""
+    return [step_status(np.isnan(C[i, 0]), alarms["caution"][i], alarms["imminent"][i]) for i in range(len(C))]
 
 
 def countdown(c):
@@ -92,7 +93,9 @@ def warning_time(on, fall_time):
 
 
 def per_step(C, alarms):
-    """Outputs at every step. Chances and countdown are None while warming up (JSON has no NaN)."""
+    """Outputs at every step. Chances and countdown are None while warming up (JSON has no NaN).
+    Both alarm flags are returned: each level carries its own state, and a client should not rely on
+    how the two thresholds relate, which is a property of the model file, not of the alarm rule."""
     warm = np.isnan(C[:, 0])
     return {
         "time_s": step_times(len(C)),
@@ -100,16 +103,50 @@ def per_step(C, alarms):
         "chance_1s": [None if warm[i] else float(C[i, COL_1S]) for i in range(len(C))],
         "chance_3s": [None if warm[i] else float(C[i, COL_3S]) for i in range(len(C))],
         "countdown_s": [None if warm[i] else countdown(C[i]) for i in range(len(C))],
+        "caution_on": [bool(a) for a in alarms["caution"]],
+        "imminent_on": [bool(a) for a in alarms["imminent"]],
     }
 
 
-def summary(alarms, fall_time=None):
-    """First alarm time, number of alarm events and warning time for both alarms.
-    First times and events count every step given; only the warning time stops at the fall."""
+def summary(alarms):
+    """First alarm time and number of alarm events for both alarms, over every step given.
+    No warning time: the API takes no fall time (CLAUDE.md, API); the page applies warning_time itself."""
     out = {}
     for level in ("caution", "imminent"):
         on = alarms[level]
         out[f"first_{level}_s"] = first_time(on)
         out[f"{level}_events"] = count_events(on)
-        out[f"{level}_warning_s"] = warning_time(on, fall_time)
     return out
+
+
+def window_step(model, x, caution_on, imminent_on):
+    """Outputs at the last step of a window, given both alarm flags at the step before.
+
+    x holds the last 104 steps (fewer only from the start of a run, never fewer than 100).
+    A flag that was off comes from NumpyLSTM.alarms on the last 5 chances: starting from off, it can
+    only switch on at the 5th of them, so it is on exactly when all 5 are at or above the threshold.
+    A flag that was on stays on unless the latest chance is below HYST x threshold. That line restates
+    the switch-off half of the alarm rule: the one exception to rule 6 (CLAUDE.md), proved step by step
+    against the run in tests/test_window.py.
+    """
+    if len(x) < model.win:
+        raise ValueError(f"a window needs at least {model.win} steps, got {len(x)}")
+    C = model.chance_episode(x)
+    last = C[-1]
+    fresh = model.alarms(C[-model.hold:])
+    new = {}
+    for level, was_on, col, thr in (("caution", caution_on, COL_3S, model.caution_thr),
+                                    ("imminent", imminent_on, COL_1S, model.imminent_thr)):
+        if was_on:
+            new[level] = bool(last[col] >= model.hyst * thr)  # restated switch-off rule (CLAUDE.md, rule 6)
+        else:
+            new[level] = bool(fresh[level][-1])
+    return {
+        "status": step_status(False, new["caution"], new["imminent"]),
+        "chance_1s": float(last[COL_1S]),
+        "chance_3s": float(last[COL_3S]),
+        "countdown_s": countdown(last),
+        "chances": [float(c) for c in last],
+        "caution_on": new["caution"],
+        "imminent_on": new["imminent"],
+    }

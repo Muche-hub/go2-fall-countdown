@@ -23,6 +23,8 @@ Course: EECE 490/690 (Introduction to Machine Learning), AUB (American Universit
 5. Thresholds, HOLD and HYST come from the model file and are never request parameters.
 6. The model code is `mujoco/np_predictor.py` (`NumpyLSTM`). Import it; never copy, edit or reimplement it, including its alarm rule.
 
+   **One exception** (Rak, 23 Nov 2026): `output.window_step` restates the switch-off half of the alarm rule for `/predict/window`: a flag that was on stays on unless the latest chance is below HYST x threshold. The switch-on half still comes from `NumpyLSTM.alarms`. `tests/test_window.py` proves that calling `window_step` step by step with the returned flags gives exactly the run's alarm states at every step of all 30 runs (see API).
+
 ## Inputs (read only)
 
 - `../share_countdown/GO2_API_HANDOFF/` (Muche, 21 Nov 2026):
@@ -76,11 +78,19 @@ It also writes `tests/data/runs.csv` from `episode_alarm_times.csv`, with the co
   - `time_s`, 2 decimals;
   - `status`: `warm`, `safe`, `caution` or `imminent`;
   - `chance_1s` (column 9) and `chance_3s` (column 29);
-  - `countdown_s`, 1 decimal.
+  - `countdown_s`, 1 decimal;
+  - `caution_on` and `imminent_on`, both alarm flags.
 
   Chances and countdown are `None` while warming up, and the countdown is also `None` when no box reaches 0.5. CAUTION can be on with no countdown, because its threshold (0.208) is below 0.5: in m00005, CAUTION is on from 5.06 to 5.18 s with the 3 s chance at 0.29.
-- **Summary** (`summary`): `first_caution_s`, `caution_events`, `caution_warning_s`, and the same three for imminent. First times and events count every step given, including steps after a fall. An event is a switch-on; step 0 counts if the alarm is on there.
-- **Warning time** (Rak, 23 Nov 2026): the fall time minus the first step with the alarm on in the last 3 s before the fall (0 < fall_time - t <= 3 s). This is the rule in `train/evaluate.py:338-340` and `danger_rows` (`:296-299`), which produced the model card's warning numbers. It differs from Muche's `caution_lead_s` (fall time minus the first alarm at any time) for 3 falls:
+
+  Both flags are returned because each level carries its own state, and clients should not depend on how the two thresholds relate: that is a property of the model file, not of the rule. For lstm21, IMMINENT on implies CAUTION on (Rak's argument, 23 Nov 2026):
+  - when IMMINENT switches on, its 5 qualifying steps all have a 1 s chance >= 0.5, so the 3 s chance is >= 0.5 > 0.208 and CAUTION is on too;
+  - while IMMINENT holds, the 3 s chance stays >= 0.35 > 0.146, so CAUTION cannot switch off.
+
+  On the fixtures: IMMINENT is on at 451 steps, CAUTION at all of them, and the lowest 3 s chance there is 0.519.
+- **Summary** (`summary(alarms)`): `first_caution_s`, `caution_events`, `first_imminent_s`, `imminent_events`. First times and events count every step given, including steps after a fall. An event is a switch-on; step 0 counts if the alarm is on there. There are no warning times in the summary, because the API takes no fall time (see API).
+- **`window_step`**: the outputs at the last step of a window, given both flags at the step before (see API and the rule 6 exception).
+- **Warning time** (`warning_time(on, fall_time)`, Rak, 23 Nov 2026; used by the page in step 6 and by `test_reference.py`, not by the API): the fall time minus the first step with the alarm on in the last 3 s before the fall (0 < fall_time - t <= 3 s). This is the rule in `train/evaluate.py:338-340` and `danger_rows` (`:296-299`), which produced the model card's warning numbers. It differs from Muche's `caution_lead_s` (fall time minus the first alarm at any time) for 3 falls:
 
   | Run | This rule | Muche's lead |
   | --- | --- | --- |
@@ -119,10 +129,45 @@ Ported from the old `src/go2fall/data.py`, with the same checks and messages, fo
   The fixtures never come near either limit, so `tests/test_data.py` tests the limits on changed copies of a fixture.
 - **One window, same chances:** `output.predict` on a 100-step window gives, in its last row, the full run's chances at that step, within 4.4e-16 over 462 windows (`tests/test_window.py`). So `/predict/window` needs no extra model code.
 
+## API (`serving/api.py`, Rak's decisions 23 Nov 2026)
+
+Run: `PYTHONPATH=src:mujoco .venv/bin/python -m uvicorn serving.api:app --host 127.0.0.1 --port 8000`.
+
+At startup the API loads the model (self-check and `cols` check), checks it against `data.SIGNALS` and `data.WINDOW_STEPS`, and computes its md5.
+
+**Requests:**
+- The 4 sensor groups (lists of rows) and `rate_hz`. Unknown fields are rejected with a 422 that lists the 4 groups, e.g. `body.joint_vel: unknown field; the sensor groups are gyro, acc, proj_grav, joint_pos`.
+- The API is label-free: no request takes a fall time (`fall_time_s` is an unknown field).
+- 422 messages stay short: at most 5 errors, then "and N more", never the request body.
+
+**Endpoints:**
+
+| Endpoint | Takes | Returns |
+| --- | --- | --- |
+| `GET /health` | | `{"status": "ok", "model": "deploy/lstm21_s0"}` |
+| `GET /model` | | The card: run, md5, signals, rate, window 100 and maximum 104, the boxes, both thresholds with their horizons, HOLD, HYST, units, joint order, the window protocol, the section 6 test numbers and the countdown numbers, and notes (simulation only; trained after the locked set was first opened; countdown is rough; no labels). |
+| `POST /predict/run` | 1 to 15,000 steps | `steps` (`output.per_step`; steps 0-98 are `warm` with null chances and countdown and false flags), `summary` (`output.summary`) and `warnings`. |
+| `POST /predict/window` | 100 to 104 steps, plus `caution_on` and `imminent_on` (default false) | `status`, `chance_1s`, `chance_3s`, `countdown_s`, `chances` (all 30), both flags for the next call, and `warnings`. |
+
+**Window protocol:** send the last 104 steps (fewer only from the start of a run, never fewer than 100), with the two flags from the previous response.
+- A flag that was off is recomputed with `NumpyLSTM.alarms` on the last 5 chances. Starting from off, it can only switch on at the 5th of them, so it is on exactly when all 5 are at or above the threshold, as in the run.
+- A flag that was on stays on unless the latest chance is below HYST x threshold. This is the rule 6 exception.
+- A window of fewer than 104 steps in the middle of a run could miss a switch-on.
+
+**Proof** (`tests/test_window.py`, 23 Nov 2026): `window_step` called at every step from 99 on, in all 30 runs, gave exactly the run's alarm states and status.
+- 21,334 calls in total.
+- A flag was already on before the call 2,225 times for CAUTION and 446 times for IMMINENT.
+- CAUTION switched off 31 times and IMMINENT 12 times.
+- The same holds through HTTP for m00162: 522 calls, 5 flag changes.
+- This test takes about 90 s; the whole suite takes about 2 min.
+
+**Live check:** uvicorn started with the command above answered `/health`, `/model` and `/predict/window` correctly from outside pytest. The pinned `starlette` 1.10.0 prints a deprecation warning about `httpx` in its test client (it suggests `httpx2`); the pins are unchanged.
+
 ## Notes for the page (step 6)
 
 1. CAUTION can be on with no countdown, because its threshold (0.208) is below the countdown's 0.5. In m00005, CAUTION is on from 5.06 to 5.18 s while the countdown says "not likely within 3 s". The wording must not look contradictory.
 2. Fall runs keep about 1 s (51 steps) of data after the fall, and the summary counts alarms on every step. So for a fall with no IMMINENT before the fall, the page could show a first IMMINENT after the robot is already down. In the fixtures this happens for m00534 (fall 10.06 s, first IMMINENT 10.12 s); m02226 and m02719, the other two falls without one, have none even after the fall. The page should cut fall runs at the fall time or label alarms after the fall.
+3. The API returns no warning times. The page computes them with `output.warning_time` from the per-step flags of `/predict/run` and the uploaded file's fall time, so there is one copy of the rule. `output.py` imports `np_predictor` at the top, so if the page imports it, the UI image must also copy `src/go2countdown/` and `mujoco/np_predictor.py`, or that import moves into `load_model`. Decide in step 6.
 
 ## Model card numbers
 
@@ -160,7 +205,15 @@ From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,
 
 - Step 2 (Rak, 23 Nov 2026): call `NumpyLSTM.chance_episode` directly on the 21-column array. At load, assert `cols == list(range(len(signals)))` (true for lstm21, whose signals are the first 21 of `SIGNALS33`), so a model whose signals are not a prefix fails loudly.
 
+- Step 4 (Rak, 23 Nov 2026):
+  - the window protocol with two flags, not the status word;
+  - unknown fields get a 422 that lists the 4 groups;
+  - while warming up, chances and countdown are null and the status is `warm`;
+  - the API is label-free;
+  - the float32 overflow warning is silenced only around the one cast in `data.py`.
+
+  All of this is described under API.
+
 ## Open decisions (do not guess)
 
-- Step 4: HOLD and HYST need history, so a single window cannot give the exact alarm state. Proposed: the client sends the last 104 steps and the previous status.
-- Step 4: how the API represents "no countdown" (e.g. `null`) and "warming up".
+- Step 6: how the page gets `warning_time` (page note 3).

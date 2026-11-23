@@ -108,10 +108,9 @@ def test_warning_times(runs):
     for r in runs:
         row = r["row"]
         fall_time = float(row["fall_time"]) if row["fell"] == "1" else None
-        s = output.summary(r["alarms"], fall_time)  # full run, steps after the fall included
         for level, col in (("caution", 3), ("imminent", 4)):
             want = None if fall_time is None else warning_from_trace(r["trace"], col, fall_time)
-            got = s[f"{level}_warning_s"]
+            got = output.warning_time(r["alarms"][level], fall_time)  # full run, steps after the fall included
             found[(row["file"], level)] = got
             if got != want:
                 problems.append(f"{row['file']} {level}: expected {want}, got {got}")

@@ -47,7 +47,10 @@ def stack_inputs(groups):
         if name not in groups:
             raise ValueError(f"missing sensor group '{name}'")
         try:
-            x = np.asarray(groups[name], np.float32)
+            # a value too large for float32 becomes inf here; the finite check below reports it,
+            # so numpy's own overflow warning is silenced for this one cast only
+            with np.errstate(over="ignore"):
+                x = np.asarray(groups[name], np.float32)
         except ValueError:  # numpy cannot build a 2D array when the rows have different lengths
             raise ValueError(f"'{name}' rows must all have {width} values")
         if x.ndim != 2 or x.shape[1] != width:

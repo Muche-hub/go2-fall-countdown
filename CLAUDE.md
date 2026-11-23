@@ -69,6 +69,32 @@ Course: EECE 490/690 (Introduction to Machine Learning), AUB (American Universit
 
 It also writes `tests/data/runs.csv` from `episode_alarm_times.csv`, with the columns `file, category, terrain, cause, cause_start, fell, fall_time, first_caution, first_imminent`. Five of them are renamed from Muche's `cause_group`, `first_cause_time_s`, `fall_time_s`, `first_caution_s` and `first_imminent_s`. An empty field means none (Muche writes `null`); every other value is copied as he wrote it. In the reference, 21 runs have a CAUTION alarm and 13 an IMMINENT alarm.
 
+## Outputs (`src/go2countdown/output.py`)
+
+- `load_model` wraps `NumpyLSTM` (which runs the self-check). It refuses a model whose signals are not the first columns of `SIGNALS33`, or that does not have 30 boxes. `predict` calls `chance_episode` and then `alarms`; no serving code recomputes them.
+- **Per step** (`per_step`):
+  - `time_s`, 2 decimals;
+  - `status`: `warm`, `safe`, `caution` or `imminent`;
+  - `chance_1s` (column 9) and `chance_3s` (column 29);
+  - `countdown_s`, 1 decimal.
+
+  Chances and countdown are `None` while warming up, and the countdown is also `None` when no box reaches 0.5. CAUTION can be on with no countdown, because its threshold (0.208) is below 0.5: in m00005, CAUTION is on from 5.06 to 5.18 s with the 3 s chance at 0.29.
+- **Summary** (`summary`): `first_caution_s`, `caution_events`, `caution_warning_s`, and the same three for imminent. First times and events count every step given, including steps after a fall. An event is a switch-on; step 0 counts if the alarm is on there.
+- **Warning time** (Rak, 23 Nov 2026): the fall time minus the first step with the alarm on in the last 3 s before the fall (0 < fall_time - t <= 3 s). This is the rule in `train/evaluate.py:338-340` and `danger_rows` (`:296-299`), which produced the model card's warning numbers. It differs from Muche's `caution_lead_s` (fall time minus the first alarm at any time) for 3 falls:
+
+  | Run | This rule | Muche's lead |
+  | --- | --- | --- |
+  | m00162 | 0.16 s | 5.96 s |
+  | m02503 | 0.26 s | 6.12 s |
+  | m01998 | 3.0 s | 3.56 s |
+
+  IMMINENT agrees on all 10 falls.
+- `tests/test_reference.py` checks all of this against the fixtures:
+  - first alarm times exactly, with fall runs cut at the fall time;
+  - chances within 1e-6 of the traces;
+  - status against the traced alarm states;
+  - warning times, including the three fixed values above.
+
 ## Model card numbers
 
 From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,816 Isaac episodes, simulation only). Not the README headline, which is lstm33. Section 6 is the two-level alarm we serve:

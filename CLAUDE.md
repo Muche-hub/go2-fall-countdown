@@ -63,6 +63,12 @@ Course: EECE 490/690 (Introduction to Machine Learning), AUB (American Universit
 - Fall runs continue 51 steps (1.02 s) past `fall_time`. The reference scores only steps with t < `fall_time`. Healthy runs and survivors have 1,000 steps, except m02124 (484).
 - One healthy run (m00005) has a CAUTION false alarm at 5.06 s. No healthy run reaches IMMINENT.
 
+## Test fixtures
+
+`scripts/make_test_fixtures.py` copies the 30 handoff runs byte for byte (md5 checked) to `tests/data/m*.npz` and their traces to `tests/data/traces/`. The runs sit flat in `tests/data/`, because the `.gitignore` exception covers only files directly there. The script refuses any path containing "locked".
+
+It also writes `tests/data/runs.csv` from `episode_alarm_times.csv`, with the columns `file, category, terrain, cause, cause_start, fell, fall_time, first_caution, first_imminent`. Five of them are renamed from Muche's `cause_group`, `first_cause_time_s`, `fall_time_s`, `first_caution_s` and `first_imminent_s`. An empty field means none (Muche writes `null`); every other value is copied as he wrote it. In the reference, 21 runs have a CAUTION alarm and 13 an IMMINENT alarm.
+
 ## Model card numbers
 
 From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,816 Isaac episodes, simulation only). Not the README headline, which is lstm33. Section 6 is the two-level alarm we serve:
@@ -88,7 +94,7 @@ From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,
     src/go2countdown/__init__.py, data.py (input checks), output.py (status, chances, countdown, summary)
     models/lstm21.npz
     ui/app.py
-    tests/test_api.py, test_window.py, test_reference.py, tests/data/*.npz, tests/data/runs.csv
+    tests/test_api.py, test_window.py, test_reference.py, tests/data/*.npz, tests/data/runs.csv, tests/data/traces/*.csv
     scripts/make_test_fixtures.py, measure_latency.py, scripts/checks/*
     Dockerfile.api, Dockerfile.ui, docker-compose.yml, .dockerignore
     requirements-serving.txt, requirements-ui.txt, requirements-dev.txt

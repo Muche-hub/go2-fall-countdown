@@ -264,6 +264,49 @@ The `ui` service publishes 127.0.0.1:8501, reaches the API at `http://api:8000`,
 - **Visual check:** the two figures for m00162 and m00005 were saved and looked at; the legend was moved below the risk curve so it does not cover a curve near 100%.
 - One thing the figures show: in m00162 at about 5.4 s, the 1 s chance passes 50% without an IMMINENT alarm, because the spike lasts fewer than the 5 hold steps. This agrees with Muche's reference (first IMMINENT 11.32 s).
 
+## Latency (step 7, `scripts/measure_latency.py`, `serving/latency.txt`)
+
+**Run:** with the api container up, `.venv/bin/python scripts/measure_latency.py`. It rewrites `serving/latency.txt` (`results/` is git-ignored).
+
+**Method:** ported from the old script.
+- 2,100 windows of 104 steps (one `/predict/window` request each), spread evenly over the 30 runs.
+- 100 warm-up calls, then 2,000 timed calls.
+- HTTP on one persistent connection.
+- The budget is 20 ms (one step at 50 Hz).
+
+**Three rows:**
+- **Model alone:** `NumpyLSTM.danger` on one 100-step window, exactly what `mujoco/speed_test.py` times.
+- **`window_step`:** 5 windows plus the alarm flags; the model part of `/predict/window`.
+- **HTTP:** the whole API call to the container.
+
+**Results on the Apple M3 Pro, 23 Nov 2026** (the committed file; times in ms):
+
+| Row | Median | p99 | Max | Over 20 ms |
+| --- | --- | --- | --- | --- |
+| Model alone | 2.08 | 3.26 | 17.88 | 0 |
+| `window_step` | 4.06 | 4.96 | 9.58 | 0 |
+| HTTP | 14.81 | 19.44 | 77.51 | 14 of 2,000 |
+
+- An earlier run the same day gave HTTP a median of 13.95 ms and 4 calls over 20 ms, so the HTTP tail varies between runs.
+- `speed_test_1.json` gives the model alone a median of 2.94 ms on an Intel i7-14650HX with 1 thread.
+- If the predictor ran on the robot itself, it would run in-process (numpy only, no HTTP), so the `window_step` row is the relevant one there. The HTTP row is the cost of serving it over a network (Rak's note, also in `latency.txt`).
+
+**Where the HTTP time goes** (diagnostic in `.scratch/`, 23 Nov 2026; not part of `latency.txt`):
+
+| Part | Median | p99 |
+| --- | --- | --- |
+| JSON parsing plus `data.check_inputs` on the host | 0.44 ms | |
+| The whole app in-process through TestClient (FastAPI, pydantic, our code; no Docker) | 5.67 ms | |
+| `window_step` inside the api container (Linux numpy) | 5.97 ms | 13.06 ms |
+| `window_step` on the host | 4.06 ms | 4.96 ms |
+
+So of the roughly 14.8 ms:
+- about 6 ms is the model in the container;
+- about 1.6 ms is FastAPI and JSON;
+- the remaining roughly 7 ms is Docker Desktop's port forwarding and the 46 kB transfer.
+
+Requests are 46 kB, against 21.6 kB in the old API: 104 x 21 numbers instead of 31 x 33, each written with full float precision. The old API measured 5.86 ms over HTTP. Nothing was changed to speed this up; ideas are proposals for Rak, not done.
+
 ## Model card numbers
 
 From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,816 Isaac episodes, simulation only). Not the README headline, which is lstm33. Section 6 is the two-level alarm we serve:

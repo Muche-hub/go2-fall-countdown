@@ -332,9 +332,51 @@ From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,
 | False alarms per healthy hour | 29.4 | 0.0 |
 | Faulty survivors alarmed | 93.3% | 19.7% |
 
-- Countdown (section 3): mean error 0.627 s over steps with a fall ahead; with a fall 0.5 to 1.0 s ahead it says "not likely within 3 s" 53.3% of the time. Present it as rough; the chances and alarms are the main output.
+- Countdown (section 3), corrected 23 Nov 2026 after reading `train/evaluate.py:194-216`:
+  - of the 164,111 steps with a fall within 3 s, the model gave a countdown at only 33.4%; at 66.6% it said "not likely within 3 s";
+  - the mean error, 0.627 s, is over the steps where a countdown was given (`fin`), not over all of them;
+  - with a fall 0.5 to 1.0 s ahead, it said "not likely within 3 s" 53.3% of the time.
+
+  Present it as rough; the chances and alarms are the main output.
 - lstm21 was trained after the locked set was first opened (tag `locked-test-done` = 5af7d8d, 18 Nov 2026; this run's code 301ce0f, 19 Nov 2026). The model card says so.
-- For comparison, lstm33 (the README headline; mean ± spread over seeds 0-4): CAUTION alarms 10.0% (9.965 ± 2.355) of healthy runs, 23.9 ± 6.5 false alarms per healthy hour. Source: `paper/numbers/isaac/final_test.csv` rows 21 and 23, column LSTM. It is built from the same two-level alarm by `train/final_table.py:45-54`, with seeds listed at `:6-7,19`. The 60,574 parameters (lstm21 has 57,502) mean 33 inputs.
+- For comparison, lstm33 (the README headline; mean ± spread over seeds 0-4): CAUTION alarms 10.0% (9.965 ± 2.355) of healthy runs, 23.9 ± 6.5 false alarms per healthy hour. Source: `paper/numbers/isaac/final_test.csv` rows 21 and 23, column LSTM. It is built from the same two-level alarm by `train/final_table.py:45-54`, with seeds listed at `:6-7,19`. The 60,574 parameters (lstm21 has 57,502) mean 33 inputs. The model card in `serving/README.md` uses lstm21's own numbers only, so this comparison is not in it.
+
+### lstm21 on MuJoCo (checked 23 Nov 2026; quoted in `serving/README.md`)
+
+Three sources, each computed differently (read in the code):
+
+| Source | Alarm checked | Warned when | Falls |
+| --- | --- | --- | --- |
+| `paper/numbers/mujoco/mujoco_zero_shot.json`, "LSTM 21 inputs, robust (robot)", index 0 = `deploy/lstm21_s0` (`score_mujoco.py`, the `evaluate.py` `two_level` rule, the same as report_test.txt section 6) | every 20 ms, on after 5 steps, hysteresis | alarm on within the last 3 s | all; 2,879 MuJoCo runs (`stats_mujoco.json`, the same `data/mujoco_cache`) |
+| `warning_time_lstm21.json` (`warning_time.py`) | every 20 ms, on after 5 steps (first alarm) | first alarm within the last 5 s | 400 random falls per set (seed 0); falls before 2 s left out |
+| `threshold_retune_lstm21.json` (`retune_thresholds.py`) | **every 0.1 s (stride 5), on after 1 sample** | first alarm at any time before the fall | all except falls before 2 s; tipping = `tilt` (roll or pitch past 46 degrees first), sinking = `contact` (trunk touches the ground first; `split_fall_type.py:7`) |
+
+**Index 0 is lstm21_s0:** its Isaac column equals report_test.txt section 6 exactly (100.0 / 1.62 s / 11.97%; IMMINENT 91.32% / 0.38 s / 19.73%).
+
+**Served rule, MuJoCo (index 0):**
+- CAUTION: falls warned 97.6%, median 1.56 s, healthy alarmed 26.4% (Isaac 12.0%);
+- IMMINENT: falls warned 68.1%, median 0.38 s, healthy alarmed 0.0%, faulty survivors alarmed 23.1%.
+- The file has no CAUTION survivors number.
+
+**By fall type** (`warning_time`):
+- CAUTION: tipping 100.0%, sinking 95.5%;
+- IMMINENT: tipping 96.75% (median 0.40 s), sinking 36.5% (median 0.23 s).
+
+**Re-tune file:**
+- Zero-shot with its coarse check: CAUTION healthy alarmed 38.2%, falls warned 99.7%; IMMINENT falls warned 76.5% (tipping 98.5%, sinking 45.3%), survivors 29.0%.
+- Every 5-step alarm contains one 0.1 s sample, so this check raises every served-rule alarm plus alarms on brief spikes. That is why its numbers are higher.
+- The thresholds are re-tuned to the share alarmed on 300 healthy Isaac validation runs under the same check: CAUTION 15.3%, IMMINENT 0%.
+- After re-tuning, mean (sd) over 10 draws, healthy alarmed:
+
+  | K | CAUTION | IMMINENT |
+  | --- | --- | --- |
+  | 25 | 17.8% (5.1) | 6.7% (4.2) |
+  | 50 | 14.4% (3.7) | 1.1% (0.6) |
+  | 100 | 15.6% (5.5) | 0.4% (0.3) |
+  | 200 | 15.0% (2.4) | 0.4% (0.4) |
+
+  CAUTION falls warned stay at 96-97%. IMMINENT's threshold at K = 25 is 0.193 ± 0.120. Recommendation (Rak): re-tune on about 100 healthy walks.
+- The 30 fixtures are not a sample for rates: 1 of 10 healthy runs has CAUTION, against 26.4% of all MuJoCo healthy runs under the served rule.
 
 ## Code layout (new files only)
 
@@ -365,8 +407,12 @@ From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,
 - Step 7 (Rak, 23 Nov 2026):
   - `OPENBLAS_NUM_THREADS=1` in `Dockerfile.api`, kept by the two-runs-each rule (see Latency);
   - option 2 (smaller requests) skipped.
-- Step 8 (Rak, 23 Nov 2026): the README says the 20 ms budget is met in-process (`window_step` about 4 ms), and that HTTP through Docker Desktop on a laptop is the demonstration setup.
+- Step 8 (Rak, 23 Nov 2026):
+  - the README says the 20 ms budget is met in-process (`window_step` about 4 ms), and that HTTP through Docker Desktop on a laptop is the demonstration setup (p99 under 10 ms with `OPENBLAS_NUM_THREADS=1`);
+  - the model card leads with lstm21's MuJoCo numbers under the served rule (`mujoco_zero_shot.json`, index 0), then the fall-type split and the re-tuning experiment, each labelled with its method;
+  - the re-tuning table includes the IMMINENT columns;
+  - the root README section is a draft in `.scratch/root_readme_serving_section.md`, pasted by Rak.
 
 ## Open decisions (do not guess)
 
-- None at the end of step 6. Steps 7 (latency) and 8 (serving README and model card) follow `.claude/countdown_port_plan.md`.
+- None at the end of step 8. Next, from the port plan's "Done when": Rak runs `claude_setup/reviewer_prompt.md` on the new repo.

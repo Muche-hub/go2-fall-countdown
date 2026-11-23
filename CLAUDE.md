@@ -163,11 +163,13 @@ At startup the API loads the model (self-check and `cols` check), checks it agai
 
 **Live check:** uvicorn started with the command above answered `/health`, `/model` and `/predict/window` correctly from outside pytest. The pinned `starlette` 1.10.0 prints a deprecation warning about `httpx` in its test client (it suggests `httpx2`); the pins are unchanged.
 
-## Docker (step 5)
+## Docker (steps 5 and 6)
 
 **Commands:**
-- Start: `docker compose up -d --build`.
-- Check: `.venv/bin/python scripts/checks/check_api_container.py`.
+- Start both containers: `docker compose up -d --build`.
+- Checks:
+  - `.venv/bin/python scripts/checks/check_api_container.py`;
+  - `check_ui_pins.py`, `check_ui_container.py` and `check_page.py` (the page, step 6).
 - Stop: `docker compose down`.
 
 **`Dockerfile.api`:**
@@ -193,11 +195,74 @@ At startup the API loads the model (self-check and `cols` check), checks it agai
 - **rejections:** `rate_hz` 25 and `joint_vel` get 422;
 - **the window step by step for m00162:** 522 calls, equal to the local run.
 
-## Notes for the page (step 6)
+## Notes for the page (step 6, all handled)
 
-1. CAUTION can be on with no countdown, because its threshold (0.208) is below the countdown's 0.5. In m00005, CAUTION is on from 5.06 to 5.18 s while the countdown says "not likely within 3 s". The wording must not look contradictory.
-2. Fall runs keep about 1 s (51 steps) of data after the fall, and the summary counts alarms on every step. So for a fall with no IMMINENT before the fall, the page could show a first IMMINENT after the robot is already down. In the fixtures this happens for m00534 (fall 10.06 s, first IMMINENT 10.12 s); m02226 and m02719, the other two falls without one, have none even after the fall. The page should cut fall runs at the fall time or label alarms after the fall.
-3. The API returns no warning times. The page computes them with `output.warning_time` from the per-step flags of `/predict/run` and the uploaded file's fall time, so there is one copy of the rule. `output.py` imports `np_predictor` at the top, so if the page imports it, the UI image must also copy `src/go2countdown/` and `mujoco/np_predictor.py`, or that import moves into `load_model`. Decide in step 6.
+1. CAUTION can be on with no countdown, because its threshold (0.208) is below the countdown's 0.5. In m00005, CAUTION is on from 5.06 to 5.18 s while the countdown says "not likely within 3 s". The wording must not look contradictory. **Handled** by the card and caption wording (see Page).
+2. Fall runs keep about 1 s (51 steps) of data after the fall, and the summary counts alarms on every step. So for a fall with no IMMINENT before the fall, the page could show a first IMMINENT after the robot is already down. In the fixtures this happens for m00534 (fall 10.06 s, first IMMINENT 10.12 s); m02226 and m02719, the other two falls without one, have none even after the fall. **Handled:** a run with a known fall time is sent only up to the fall. A file without a fall time is sent whole; `check_page.py` shows m00534 uploaded without one, giving a first IMMINENT at 10.12 s.
+3. The API returns no warning times. The page computes them with `output.warning_time` from the per-step flags of `/predict/run` and the file's fall time, so there is one copy of the rule. **Handled** (Rak, 23 Nov 2026): the UI image copies `src/go2countdown/` and `mujoco/np_predictor.py`; the step 2-3 code is unchanged.
+
+## Page (`ui/app.py`, step 6, Rak's decisions 23 Nov 2026)
+
+Run locally, with the API on port 8000: `API_URL=http://127.0.0.1:8000 PYTHONPATH=src:mujoco .venv/bin/streamlit run ui/app.py`. In Docker it is at http://127.0.0.1:8501.
+
+**What the page may use:**
+- It imports `go2countdown.data` (`load_run`, `SIGNALS`, `GROUPS`) and `go2countdown.output` (`warning_time` and the constants `DT` and `COUNTDOWN_P`).
+- It never loads the model or computes chances: every prediction comes from the API.
+- `/predict/run` gives the per-step outputs. One `/predict/window` call with the 104 steps ending at the slider time gives the 30-box risk curve; only its `chances` are used.
+
+**Runs:**
+- A picker over the 30 fixtures, labelled like `m00162 · fell at 11.40 s · flat · push + slip + weak motor`. The fault start comes from `runs.csv` `cause_start`.
+- Or an upload in the fixtures' format: `t`, `x`, `signals`, and an optional `fall_time`.
+  - The fault start shows "not in file".
+  - A NaN `fall_time` shows Fall "none"; a missing one shows "not in file".
+  - The page sends `rate_hz` = 1 / median step of `t`, so the API rejects a run that is not at 50 Hz.
+- A run with a known fall time is sent only up to the fall; the fall is marked, and a caption says so.
+
+**Layout, from top to bottom:**
+1. **Summary metrics:**
+   - First CAUTION, CAUTION events, First IMMINENT, IMMINENT events;
+   - Fault starts, Fall;
+   - for a known fall, CAUTION and IMMINENT "before the fall" (warning time).
+2. **A time slider** (default: the last step).
+3. **The status card** at that time (left) and **the risk curve** (right):
+   - the curve's fill is coloured by status;
+   - a 50% countdown line;
+   - diamonds at the CAUTION level (3 s) and the IMMINENT level (1 s).
+4. **The 1 s and 3 s chances over time**, with dashed threshold lines, fault start, fall and the selected time, and a two-row CAUTION/IMMINENT strip that shows each alarm's own state, with the warm-up in grey.
+5. **About the model:** the section 6 table, the countdown numbers and the notes, all from `/model`.
+
+Colours and words come from `mujoco/demo_video.py`: lines 54 and 316-318.
+
+**Wording** (approved 23 Nov 2026):
+- **Card:**
+  - "t = 5.10 s";
+  - **CAUTION**;
+  - "Chance of a fall within 1 s: 1% · within 3 s: 21%";
+  - then either "No countdown: a fall within the next 3 s is still less likely than not (21%)." or "Rough countdown: a fall is more likely than not within about 0.1 s.".
+
+  While warming up: **WARMING UP**, "Collecting the first 2 s of sensor data; no prediction yet." Chances under 0.5% show as "<1%".
+- **Caption under the card** (numbers from `/model`): CAUTION means the 3 s chance has reached 21%, "an early warning, not a prediction that a fall is likely"; IMMINENT FALL means the 1 s chance has reached 50%; each alarm switches on after 5 steps (0.1 s) and off below 70% of its level (15% and 35%); the countdown is shown only when a fall is more likely than not within 3 s, and is rough (mean error 0.63 s).
+
+**`Dockerfile.ui`:**
+- `python:3.14.10-slim`;
+- installs `requirements-ui.txt`, the full pip freeze of the ui container from 23 Nov 2026 (40 packages);
+- copies `ui/`, `tests/data/` (`runs.csv` and the 30 runs; `.dockerignore` leaves out the traces), `src/go2countdown/` and `mujoco/np_predictor.py`;
+- runs as the user `app`, with a home folder for Streamlit's and matplotlib's caches;
+- `PYTHONPATH=/app/src:/app/mujoco`.
+
+The `ui` service publishes 127.0.0.1:8501, reaches the API at `http://api:8000`, and starts once the api is healthy. The local venv uses the same pins (`requirements-dev.txt` includes `requirements-ui.txt`).
+
+**Checks passed (23 Nov 2026):**
+- `check_ui_pins.py`: the freeze equals `requirements-ui.txt` (40 packages).
+- `check_ui_container.py`: the HTML and its script load at localhost and 127.0.0.1, and the page runs over the websocket with 6 metrics, 2 plots and no error.
+- `check_page.py`, locally and inside the ui container:
+  - all 30 runs: the metrics equal values worked out without the API (first times, fault start and fall from `runs.csv`; events and warning times from Muche's traces), 2 plots each, and the status card at the last step matches the trace;
+  - m00005 at 5.10 s shows CAUTION with "No countdown ... (21%)"; 1.00 s shows WARMING UP with 1 plot;
+  - 3 uploads and 4 bad uploads each give the expected result;
+  - `--api-down` gives one "API not reachable" error.
+- The ui container runs as user id 1000. It holds only the page, `runs.csv`, the 30 runs, `go2countdown` and `np_predictor.py`. The image is 939 MB.
+- **Visual check:** the two figures for m00162 and m00005 were saved and looked at; the legend was moved below the risk curve so it does not cover a curve near 100%.
+- One thing the figures show: in m00162 at about 5.4 s, the 1 s chance passes 50% without an IMMINENT alarm, because the spike lasts fewer than the 5 hold steps. This agrees with Muche's reference (first IMMINENT 11.32 s).
 
 ## Model card numbers
 
@@ -246,4 +311,4 @@ From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,
 
 ## Open decisions (do not guess)
 
-- Step 6: how the page gets `warning_time` (page note 3).
+- None at the end of step 6. Steps 7 (latency) and 8 (serving README and model card) follow `.claude/countdown_port_plan.md`.

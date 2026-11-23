@@ -1,7 +1,9 @@
 """Measure how long one /predict/window step takes and write serving/latency.txt.
 
 Run from the repository root, with the api container running (docker compose up -d):
-    .venv/bin/python scripts/measure_latency.py
+    .venv/bin/python scripts/measure_latency.py [--label "before 1"] [--append]
+--label is printed as the first line of the report; --append adds the report to the end of
+serving/latency.txt instead of replacing the file (to keep several runs side by side).
 
 Three measurements on the same windows, each 100 warm-up calls and then 2,000 timed calls:
   1. model alone: NumpyLSTM.danger on one 100-step window, as mujoco/speed_test.py times it
@@ -9,6 +11,7 @@ Three measurements on the same windows, each 100 warm-up calls and then 2,000 ti
   3. HTTP: POST /predict/window to the api container at 127.0.0.1:8000 (the whole API call)
 The budget is 20 ms per step (one step at 50 Hz).
 """
+import argparse
 import datetime
 import http.client
 import json
@@ -110,8 +113,12 @@ def docker_lines():
                                     "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}", container]).split()
     cpu_limit = "no CPU limit" if nano_cpus == "0" else f"a limit of {int(nano_cpus) / 1e9:g} CPUs"
     memory_limit = "no memory limit" if limit == "0" else f"a limit of {int(limit) / 2**30:.1f} GiB"
+    # the number of threads numpy's maths library may use in the container (latency experiment, CLAUDE.md)
+    env = run_command(["docker", "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", container])
+    threads = [line for line in env.splitlines() if line.startswith("OPENBLAS_NUM_THREADS=")]
     return [f"Docker Desktop: {cpus} CPUs, {int(memory) / 2**30:.1f} GiB memory, shared by the containers",
-            f"api container: {cpu_limit}, {memory_limit}"]
+            f"api container: {cpu_limit}, {memory_limit}",
+            f"api container setting: {threads[0] if threads else 'OPENBLAS_NUM_THREADS not set'}"]
 
 
 def result_row(label, times):
@@ -124,6 +131,11 @@ def result_row(label, times):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--label", default="", help="first line of the report, e.g. 'before 1'")
+    ap.add_argument("--append", action="store_true", help="add the report to the end of serving/latency.txt")
+    a = ap.parse_args()
+
     model = output.load_model(MODEL_PATH)
     steps = model.win + model.hold - 1  # 104, as MAX_WINDOW_STEPS in serving/api.py
     arrays, bodies, total, n_runs = load_inputs(steps, WARMUP + CALLS)
@@ -154,6 +166,7 @@ def main():
 
     body_kb = np.mean([len(b) for b in bodies]) / 1000
     lines = [
+        *([f"Run: {a.label}"] if a.label else []),
         "Latency of one /predict/window step (model lstm21)",
         f"Date: {datetime.datetime.now():%Y-%m-%d %H:%M}",
         f"Machine: {chip}, macOS {platform.mac_ver()[0]}",
@@ -196,10 +209,14 @@ def main():
         f"- Measured on a laptop ({chip}), not on the Go2's onboard computer. One client, one request at a time.",
     ]
     text = "\n".join(lines) + "\n"
-    with open(OUT, "w") as f:
-        f.write(text)
+    if a.append:
+        with open(OUT, "a") as f:
+            f.write("\n" + "=" * 100 + "\n\n" + text)
+    else:
+        with open(OUT, "w") as f:
+            f.write(text)
     print(text, end="")
-    print(f"wrote {os.path.relpath(OUT, ROOT)}")
+    print(f"{'appended to' if a.append else 'wrote'} {os.path.relpath(OUT, ROOT)}")
 
     slow = sum(int((t > SLOW_S).sum()) for t in (t_model, t_window, t_http))
     if slow:

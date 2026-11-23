@@ -177,6 +177,7 @@ At startup the API loads the model (self-check and `cols` check), checks it agai
 - installs `requirements-serving.txt`;
 - copies `src/`, `serving/`, `models/` and only `mujoco/np_predictor.py` from `mujoco/`;
 - runs as the ordinary user `app`;
+- sets `OPENBLAS_NUM_THREADS=1`: numpy's maths library uses one thread, because the matrices are tiny. Kept after the step 7 experiment; it roughly halved the HTTP latency (see Latency);
 - `PYTHONPATH=/app/src:/app:/app/mujoco`;
 - uvicorn listens on 0.0.0.0:8000 inside the container.
 
@@ -266,7 +267,11 @@ The `ui` service publishes 127.0.0.1:8501, reaches the API at `http://api:8000`,
 
 ## Latency (step 7, `scripts/measure_latency.py`, `serving/latency.txt`)
 
-**Run:** with the api container up, `.venv/bin/python scripts/measure_latency.py`. It rewrites `serving/latency.txt` (`results/` is git-ignored).
+**Run:** with the api container up, `.venv/bin/python scripts/measure_latency.py`. It rewrites `serving/latency.txt` (`results/` is git-ignored). Options:
+- `--label "after 1"` prints a first line naming the run;
+- `--append` adds the report to the end of the file instead.
+
+Each report records the api container's `OPENBLAS_NUM_THREADS`.
 
 **Method:** ported from the old script.
 - 2,100 windows of 104 steps (one `/predict/window` request each), spread evenly over the 30 runs.
@@ -279,33 +284,39 @@ The `ui` service publishes 127.0.0.1:8501, reaches the API at `http://api:8000`,
 - **`window_step`:** 5 windows plus the alarm flags; the model part of `/predict/window`.
 - **HTTP:** the whole API call to the container.
 
-**Results on the Apple M3 Pro, 23 Nov 2026** (the committed file; times in ms):
+**First runs** (step 7, Apple M3 Pro, 23 Nov 2026, without `OPENBLAS_NUM_THREADS`):
+- `window_step`: median 4.06 ms, p99 4.96 ms.
+- HTTP: median 13.95 and 14.81 ms, p99 17.52 and 19.44 ms, 4 and 14 of 2,000 calls over 20 ms.
 
-| Row | Median | p99 | Max | Over 20 ms |
-| --- | --- | --- | --- | --- |
-| Model alone | 2.08 | 3.26 | 17.88 | 0 |
-| `window_step` | 4.06 | 4.96 | 9.58 | 0 |
-| HTTP | 14.81 | 19.44 | 77.51 | 14 of 2,000 |
+A diagnostic (in `.scratch/`) found:
+- the whole app in-process through TestClient (FastAPI, pydantic, our code; no Docker): median 5.67 ms;
+- JSON parsing plus `data.check_inputs`: 0.44 ms;
+- `window_step` inside the api container: median 5.97 ms, p99 13.06 ms, against p99 4.96 ms on the host.
 
-- An earlier run the same day gave HTTP a median of 13.95 ms and 4 calls over 20 ms, so the HTTP tail varies between runs.
-- `speed_test_1.json` gives the model alone a median of 2.94 ms on an Intel i7-14650HX with 1 thread.
-- If the predictor ran on the robot itself, it would run in-process (numpy only, no HTTP), so the `window_step` row is the relevant one there. The HTTP row is the cost of serving it over a network (Rak's note, also in `latency.txt`).
+**Experiment: `OPENBLAS_NUM_THREADS=1` in `Dockerfile.api`** (Rak, 23 Nov 2026).
 
-**Where the HTTP time goes** (diagnostic in `.scratch/`, 23 Nov 2026; not part of `latency.txt`):
+The rule was set before the runs: two runs per configuration, back to back, and keep the setting only if both "after" runs have a lower HTTP p99 and fewer calls over 20 ms than both "before" runs. All four reports are in `serving/latency.txt`. `check_api_container.py` passed in both configurations. Times in ms:
 
-| Part | Median | p99 |
-| --- | --- | --- |
-| JSON parsing plus `data.check_inputs` on the host | 0.44 ms | |
-| The whole app in-process through TestClient (FastAPI, pydantic, our code; no Docker) | 5.67 ms | |
-| `window_step` inside the api container (Linux numpy) | 5.97 ms | 13.06 ms |
-| `window_step` on the host | 4.06 ms | 4.96 ms |
+| Run | api container | HTTP median | HTTP p99 | HTTP max | HTTP over 20 ms | `window_step` median (host) |
+| --- | --- | --- | --- | --- | --- | --- |
+| before 1 | not set | 14.20 | 21.89 | 80.71 | 29 | 4.02 |
+| before 2 | not set | 14.64 | 19.11 | 43.29 | 12 | 4.05 |
+| after 1 | `OPENBLAS_NUM_THREADS=1` | 7.77 | 8.98 | 10.86 | 0 | 4.02 |
+| after 2 | `OPENBLAS_NUM_THREADS=1` | 7.80 | 9.44 | 11.26 | 0 | 4.03 |
 
-So of the roughly 14.8 ms:
-- about 6 ms is the model in the container;
-- about 1.6 ms is FastAPI and JSON;
-- the remaining roughly 7 ms is Docker Desktop's port forwarding and the 46 kB transfer.
+- `window_step` inside the api container: median 4.65 ms and p99 10.43 ms before; median 4.57 ms and p99 5.23 ms after.
+- **Decision: kept.** `Dockerfile.api` ships `OPENBLAS_NUM_THREADS=1`, so the "after" runs describe the shipped API.
 
-Requests are 46 kB, against 21.6 kB in the old API: 104 x 21 numbers instead of 31 x 33, each written with full float precision. The old API measured 5.86 ms over HTTP. Nothing was changed to speed this up; ideas are proposals for Rak, not done.
+The setting did more than shorten the model's tail: it halved the HTTP median. This corrects the step 7 estimate, which put about 7 ms on Docker Desktop's port forwarding and the 46 kB transfer. With the setting, the whole call is about 7.8 ms, of which:
+- about 4.6 ms is the model in the container;
+- about 1.6 ms is FastAPI and JSON.
+
+That leaves about 1.6 ms for Docker's networking. So most of the earlier 7 ms came from numpy's extra threads in the container, not from the network. Requests are still 46 kB (104 x 21 numbers at full precision; option 2, smaller requests, was skipped). The old API measured 5.86 ms over HTTP.
+
+**Reading the numbers:**
+- `speed_test_1.json` gives the model alone a median of 2.94 ms on an Intel i7-14650HX with 1 thread; here it is about 2.0 ms.
+- If the predictor ran on the robot itself, it would run in-process (numpy only, no HTTP), so the `window_step` row (about 4 ms) is the relevant one there. The HTTP row is the cost of serving it over a network (Rak's note, also in `latency.txt`).
+- Step 8's README uses this framing (Rak, 23 Nov 2026): the 20 ms budget is met in-process (`window_step` about 4 ms), and HTTP through Docker Desktop on a laptop is the demonstration setup.
 
 ## Model card numbers
 
@@ -351,6 +362,10 @@ From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,
   - the float32 overflow warning is silenced only around the one cast in `data.py`.
 
   All of this is described under API.
+- Step 7 (Rak, 23 Nov 2026):
+  - `OPENBLAS_NUM_THREADS=1` in `Dockerfile.api`, kept by the two-runs-each rule (see Latency);
+  - option 2 (smaller requests) skipped.
+- Step 8 (Rak, 23 Nov 2026): the README says the 20 ms budget is met in-process (`window_step` about 4 ms), and that HTTP through Docker Desktop on a laptop is the demonstration setup.
 
 ## Open decisions (do not guess)
 

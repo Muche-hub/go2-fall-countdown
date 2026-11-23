@@ -1,0 +1,105 @@
+# CLAUDE.md: serving layer for the Go2 fall countdown predictor
+
+This file guides work on the `serving` branch of `Muche-hub/go2-fall-countdown`. The task: serve the lstm21 LSTM (Long Short-Term Memory) survival predictor through a Dockerized API (Application Programming Interface) and a small Streamlit page, measure latency, and write the serving README and model card. It ports the serving layer from `../first_version/go2-fall-prediction/` (branch `serving`). The research code in this repo produced the paper's results and stays untouched.
+
+Course: EECE 490/690 (Introduction to Machine Learning), AUB (American University of Beirut), Dr. Ammar Mohanna. Team: Rakan Bou Hatoum Hamadeh (Rak, owns this branch) and Muche Abere Workie (owns this repo, simulation, data, training and the locked test set). Rubric discussion Mon 30 Nov 2026; presentations Fri 4 Dec 2026.
+
+## How to work with Rak
+
+- Explain the plan for each step in a few lines and wait for Rak's OK before writing code.
+- Rak must be able to explain every line in Q&A (Questions and Answers). Keep code plain: small functions, no clever abstractions, comments only where the reason is not obvious.
+- Write every abbreviation with its full name in brackets the first time it appears in an explanation.
+- Be concise. No filler.
+- README and other submitted text should read as written by a student: plain sentences, no marketing tone.
+- One commit per step on `serving`, plain commit messages, Rak's git identity. Never push, merge or open a pull request.
+- Ad hoc checks: write the Python into `.scratch/<name>.py` with the Write tool, then run `.venv/bin/python .scratch/<name>.py`. No heredocs, `python -`, multi-line `python -c`, or printf/echo redirection to write files. Use the Write and Edit tools for all file changes. `.scratch/` and `.venv/` are excluded in `.git/info/exclude`.
+
+## Hard rules
+
+1. Do not modify the research code: `isaac/`, `train/`, `tools/`, `mujoco/`, `paper/`, `archive/`, the root `README.md` and `requirements.txt`. Read them freely. `.claude/` and `.git/` are Rak's. The serving section of the root README is pasted by Rak.
+2. Verify before building. Every fact used in code (thresholds, input order, rates, units) has a source in this file. If the code or the data disagree with this file, stop and tell Rak; do not pick one silently.
+3. Never request, open or commit anything from the locked test set: Isaac seed 3001 or `data/locked*`. Reading result numbers in `paper/numbers/` and in the handoff's `metrics/` is fine. The only episodes on this branch are the 30 MuJoCo runs from the handoff.
+4. Do not add features beyond this file's scope. If something seems worth adding, propose it and wait.
+5. Thresholds, HOLD and HYST come from the model file and are never request parameters.
+6. The model code is `mujoco/np_predictor.py` (`NumpyLSTM`). Import it; never copy, edit or reimplement it, including its alarm rule.
+
+## Inputs (read only)
+
+- `../share_countdown/GO2_API_HANDOFF/` (Muche, 21 Nov 2026):
+  - `model/lstm21.npz`: run `deploy/lstm21_s0`. md5 `42624dbb076dc2318a160e8432cd000d` (same as `model/md5.txt`), sha256 `164fbb1552364641dea4013c35a875642096c896a80de5cfe51f061742c38821`.
+  - `episodes/{healthy,faulty_survivors,falls}/m*.npz`: 30 MuJoCo runs (`data/mujoco`, rec_seed 7001/7002), 10 per category. Keys `t`, `x` (N x 21 float32, in the model's signal order), `signals`, `fell`, `fall_time` (NaN when the robot stayed up).
+  - `episode_alarm_times.csv`: terrain, causes, fall time, first CAUTION and IMMINENT time per run (`null` = none).
+  - `traces/m*_alarms.csv`: per step from t = 1.98 s, chance within 1 s and 3 s and both alarm states.
+  - `metrics/report_test.txt`, `metrics_test.json`, `operating.json`, `config.json`: run lstm21_s0.
+  - `reference_code/`: byte-identical to `mujoco/np_predictor.py`, `export_predictor.py`, `common_eval.py`. The handoff README is wrong about `test_x`: it holds raw sensor values, not standardized ones.
+- `../first_version/go2-fall-prediction/` (branch `serving`): the old serving layer to port from.
+
+## The model (verified 23 Nov 2026 against the code and the handoff)
+
+| Fact | Value | Source |
+| --- | --- | --- |
+| Rate | 50 Hz, dt = 0.02 s | `mujoco/go2_mj.py:4,27-28`; handoff `config.json` `dt`; every fixture's `t` |
+| Recording order | 33 values: gyro (3), acc (3), proj_grav (3), joint_pos (12), joint_vel (12). Same as the old API. | `np_predictor.py:14-15` `SIGNALS33`, `:94-97` `episode_X33` |
+| lstm21 inputs | The first 21 of those: gyro, acc, proj_grav, joint_pos. No joint_vel, so requests carry 4 groups. | npz `signals`; `NumpyLSTM.cols` = 0..20 |
+| Joint order | FL_hip, FR_hip, RL_hip, RR_hip, FL_thigh, FR_thigh, RL_thigh, RR_thigh, FL_calf, FR_calf, RL_calf, RR_calf (Isaac order) | `go2_mj.py:12,23-25` `ISAAC_JOINTS`; the Isaac recorder stores `d.joint_pos` (`isaac/record_countdown.py:463`). All 30 fixtures start at `go2_mj.py:26` `DEFAULT` in this order, and the training mean in the npz has the same pattern. |
+| gyro | rad/s, trunk frame | `go2_mj.py:341`; `record_countdown.py:462` |
+| acc | m/s^2, specific force including gravity: about +9.8 on z when standing | `record_countdown.py:460`; `go2_mj.py:342`. Fixtures: acc_z mean 9.54; about 0 at step 0 (MuJoCo reads before the first physics step). |
+| proj_grav | unit gravity direction in the trunk frame, about (0, 0, -1) standing | `go2_mj.py:340`. Fixtures: (0, 0, -1) at t = 0, length 1.0000 on every step. |
+| joint_pos | absolute angles in rad; standing pose 0.1, -0.1, 0.1, -0.1, 0.8, 0.8, 1.0, 1.0, -1.5, -1.5, -1.5, -1.5 | `go2_mj.py:26,344`. Fixtures: per-run mean calf angle -1.85 to -1.42. |
+| Normalisation | `clip((x - mean) / std, -10, 10)`, `mean` and `std` (21 each) from the npz | `np_predictor.py:48`; npz `clip` = 10 |
+| Network | 2-layer LSTM, 64 hidden units, PyTorch gate order i, f, g, o, h0 = c0 = 0 for each window; last hidden state, then Linear 64 to 30, then sigmoid: 30 danger rates | `np_predictor.py:46-62`; npz weight shapes |
+| Parameters | 57,502 (PyTorch count: LSTM layer 1 22,272 + layer 2 33,280 + head 1,950). Use this number everywhere. `paper/numbers/mujoco/speed_test_1.json` gives 56,990 for the same model because `np_predictor.py` adds the two bias vectors of each LSTM layer together (512 fewer). Same for lstm33: 60,574 here, 60,062 in `speed_test_1.json`. | handoff `config.json` `n_params`; npz weight shapes; `np_predictor.py:36`; `mujoco/speed_test.py:53` |
+| Window | 100 steps (2 s). Steps 0-98 have no prediction (NaN, "warming up"); the first is at step 99, t = 1.98 s. No padding (the old API repeated the first step; not carried over). | npz `win`; `np_predictor.py:64-75` |
+| Output | 30 danger rates h_j, one per 0.1 s box. Chance of falling within k boxes = 1 - (1 - h_1)...(1 - h_k). | `np_predictor.py:74` |
+| Alarms | CAUTION: chance within 3 s (column 29) >= 0.2080527691097741. IMMINENT: chance within 1 s (column 9) >= 0.5. Each switches on after HOLD = 5 steps in a row at or above its threshold (the first alarm time is the 5th step) and off when the chance drops below HYST = 0.7 x threshold. | npz `caution_thr`, `imminent_thr`, `hold`, `hyst`; `np_predictor.py:77-91`; `train/evaluate.py:255-256,269-293,368`; handoff `operating.json` |
+| Status per step | warm if there is no prediction yet; else imminent if IMMINENT is on; else caution if CAUTION is on; else safe. Words: WARMING UP, SAFE, CAUTION, IMMINENT FALL. | `mujoco/demo_video.py:432`; words `:318`; colours `:54` |
+| Countdown | The first box whose chance is >= 0.5 gives (index + 1) x 0.1 s; if none: "Fall not yet likely (below 50 %) within 3 s". Rough (see model card numbers). | `demo_video.py:328-334` |
+| Self-check | On load, `NumpyLSTM` compares `danger(test_x)` with the saved PyTorch `test_out` and raises above 1e-4. Measured `check_err` 2.2e-08 (numpy 2.3.5, Python 3.14.8). | `np_predictor.py:39-44` |
+| numpy | The root `requirements.txt` pins numpy < 2 for the MuJoCo part. Serving uses numpy 2.3.5; the self-check and all reference checks pass under it. | `requirements.txt:3` |
+
+## Reference results (the 30 handoff runs)
+
+- Recomputed 23 Nov 2026 with `NumpyLSTM.chance_episode` on `x` and `NumpyLSTM.alarms`: all 60 first-alarm times equal `episode_alarm_times.csv` exactly; the 1 s and 3 s chances match `traces/` within 5e-7; alarm states match at every step.
+- Fall runs continue 51 steps (1.02 s) past `fall_time`. The reference scores only steps with t < `fall_time`. Healthy runs and survivors have 1,000 steps, except m02124 (484).
+- One healthy run (m00005) has a CAUTION false alarm at 5.06 s. No healthy run reaches IMMINENT.
+
+## Model card numbers
+
+From the handoff's `metrics/report_test.txt` (run lstm21_s0, locked test set, 2,816 Isaac episodes, simulation only). Not the README headline, which is lstm33. Section 6 is the two-level alarm we serve:
+
+| | CAUTION | IMMINENT |
+| --- | --- | --- |
+| Fallers warned | 100.0% | 91.3% |
+| Warned at least 0.5 s ahead | 90.8% | 34.7% |
+| Warned at least 1 s ahead | 68.4% | 14.2% |
+| Median warning | 1.62 s | 0.38 s |
+| Healthy runs alarmed | 12.0% | 0.0% |
+| False alarms per healthy hour | 29.4 | 0.0 |
+| Faulty survivors alarmed | 93.3% | 19.7% |
+
+- Countdown (section 3): mean error 0.627 s over steps with a fall ahead; with a fall 0.5 to 1.0 s ahead it says "not likely within 3 s" 53.3% of the time. Present it as rough; the chances and alarms are the main output.
+- lstm21 was trained after the locked set was first opened (tag `locked-test-done` = 5af7d8d, 18 Nov 2026; this run's code 301ce0f, 19 Nov 2026). The model card says so.
+- For comparison, lstm33 (the README headline; mean ± spread over seeds 0-4): CAUTION alarms 10.0% (9.965 ± 2.355) of healthy runs, 23.9 ± 6.5 false alarms per healthy hour. Source: `paper/numbers/isaac/final_test.csv` rows 21 and 23, column LSTM. It is built from the same two-level alarm by `train/final_table.py:45-54`, with seeds listed at `:6-7,19`. The 60,574 parameters (lstm21 has 57,502) mean 33 inputs.
+
+## Code layout (new files only)
+
+    CLAUDE.md, pyproject.toml (pytest settings only: pythonpath = ["src", ".", "mujoco"])
+    serving/__init__.py (empty), api.py, README.md, latency.txt
+    src/go2countdown/__init__.py, data.py (input checks), output.py (status, chances, countdown, summary)
+    models/lstm21.npz
+    ui/app.py
+    tests/test_api.py, test_window.py, test_reference.py, tests/data/*.npz, tests/data/runs.csv
+    scripts/make_test_fixtures.py, measure_latency.py, scripts/checks/*
+    Dockerfile.api, Dockerfile.ui, docker-compose.yml, .dockerignore
+    requirements-serving.txt, requirements-ui.txt, requirements-dev.txt
+
+`.gitignore` ignores every `*.npz` and every folder named `data/`; it has `!models/*.npz`, `!tests/data/` and `!tests/data/*.npz` (the folder must be re-included before its files; check with `git check-ignore -v --no-index`). `results/` is ignored, so the latency results go to `serving/latency.txt`. The API image copies only `mujoco/np_predictor.py` from `mujoco/`.
+
+## Decided
+
+- Step 2 (Rak, 23 Nov 2026): call `NumpyLSTM.chance_episode` directly on the 21-column array. At load, assert `cols == list(range(len(signals)))` (true for lstm21, whose signals are the first 21 of `SIGNALS33`), so a model whose signals are not a prefix fails loudly.
+
+## Open decisions (do not guess)
+
+- Step 4: HOLD and HYST need history, so a single window cannot give the exact alarm state. Proposed: the client sends the last 104 steps and the previous status.
+- Step 4: how the API represents "no countdown" (e.g. `null`) and "warming up".

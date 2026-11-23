@@ -1,0 +1,5 @@
+-r requirements-serving.txt
+-r requirements-ui.txt
+pytest==9.2.0
+httpx==0.28.1
+# no torch: the model file carries its own PyTorch reference outputs (NumpyLSTM self-check)

@@ -11,3 +11,9 @@ __pycache__/
 
 # the paper folder is tracked, figures included
 !paper/**/*.png
+
+# serving layer: the served model and the test runs are tracked
+# ("data/" above matches tests/data/ too, so the folder is re-included first)
+!models/*.npz
+!tests/data/
+!tests/data/*.npz

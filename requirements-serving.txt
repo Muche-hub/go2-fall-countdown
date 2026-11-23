@@ -1,0 +1,7 @@
+# API (Application Programming Interface) image: same pins as the old serving layer.
+# numpy 2.x is fine here: the model self-check passes under 2.3.5 (see CLAUDE.md).
+numpy==2.3.5
+fastapi==0.163.1
+starlette==1.10.0
+uvicorn==0.54.0
+pydantic==2.14.3

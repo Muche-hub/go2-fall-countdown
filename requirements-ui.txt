@@ -1,0 +1,5 @@
+# direct dependencies
+# (the full pip freeze of the ui container is added below these in step 6)
+streamlit==1.67.0
+numpy==2.3.5
+matplotlib==3.11.2

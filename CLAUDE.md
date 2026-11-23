@@ -163,6 +163,36 @@ At startup the API loads the model (self-check and `cols` check), checks it agai
 
 **Live check:** uvicorn started with the command above answered `/health`, `/model` and `/predict/window` correctly from outside pytest. The pinned `starlette` 1.10.0 prints a deprecation warning about `httpx` in its test client (it suggests `httpx2`); the pins are unchanged.
 
+## Docker (step 5)
+
+**Commands:**
+- Start: `docker compose up -d --build`.
+- Check: `.venv/bin/python scripts/checks/check_api_container.py`.
+- Stop: `docker compose down`.
+
+**`Dockerfile.api`:**
+- based on `python:3.14.10-slim` (pinned to the patch version, as in the old serving layer);
+- installs `requirements-serving.txt`;
+- copies `src/`, `serving/`, `models/` and only `mujoco/np_predictor.py` from `mujoco/`;
+- runs as the ordinary user `app`;
+- `PYTHONPATH=/app/src:/app:/app/mujoco`;
+- uvicorn listens on 0.0.0.0:8000 inside the container.
+
+**`docker-compose.yml`:** publishes the port on 127.0.0.1 only. The health check calls `/health` with Python's urllib, because the slim image has no curl. `.dockerignore` is an allow-list, so `.venv/`, `.claude/`, `tests/` and the research folders never reach the build.
+
+**Measured on 23 Nov 2026:**
+- the container is healthy, with the port bound to `127.0.0.1:8000`;
+- it runs as user id 1000 (`app`);
+- `/app` holds only the 8 copied files;
+- Python 3.14.10 and numpy 2.3.5; `check_err` 2.2e-08;
+- the image is 329 MB.
+
+**The check script** passed all its checks:
+- **all 30 runs (24,304 steps):** status, countdown and both flags identical to the local code, and the largest chance difference 4.4e-16;
+- **Muche's traces:** within 5.0e-07, and first alarm times equal to `runs.csv`;
+- **rejections:** `rate_hz` 25 and `joint_vel` get 422;
+- **the window step by step for m00162:** 522 calls, equal to the local run.
+
 ## Notes for the page (step 6)
 
 1. CAUTION can be on with no countdown, because its threshold (0.208) is below the countdown's 0.5. In m00005, CAUTION is on from 5.06 to 5.18 s while the countdown says "not likely within 3 s". The wording must not look contradictory.

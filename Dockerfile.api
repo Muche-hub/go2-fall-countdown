@@ -1,0 +1,22 @@
+FROM python:3.14.10-slim
+WORKDIR /app
+
+# dependencies first, so a code change does not reinstall them
+COPY requirements-serving.txt .
+RUN pip install --no-cache-dir -r requirements-serving.txt
+
+COPY src/ src/
+COPY serving/ serving/
+COPY models/ models/
+# the model code: only this one file from mujoco/ (plain numpy, no MuJoCo needed)
+COPY mujoco/np_predictor.py mujoco/np_predictor.py
+
+# run the server as an ordinary user, not root; it only reads the copied files
+RUN useradd app
+USER app
+
+# go2countdown is in src/, serving in /app, np_predictor in mujoco/ (same as pyproject.toml)
+ENV PYTHONPATH=/app/src:/app:/app/mujoco
+EXPOSE 8000
+# 0.0.0.0 so the port mapping from the host reaches the server (127.0.0.1 would only accept calls from inside the container)
+CMD ["uvicorn", "serving.api:app", "--host", "0.0.0.0", "--port", "8000"]

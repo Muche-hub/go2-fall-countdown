@@ -1,0 +1,9 @@
+# send only what the image needs to the Docker build (the ui image adds its files in step 6)
+*
+!requirements-serving.txt
+!src/
+!serving/
+!models/
+!mujoco/np_predictor.py
+**/__pycache__
+**/.DS_Store

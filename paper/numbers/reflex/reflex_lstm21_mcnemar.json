@@ -1,0 +1,19 @@
+{
+ "model": "lstm21",
+ "episodes": 600,
+ "falls_without_reflex": 279,
+ "testA": {
+  "first": "COMBO STOP@caution+BRACE@imminent",
+  "second": "STOP @ caution",
+  "only_first": 23,
+  "only_second": 8,
+  "p": 0.010673840530216694
+ },
+ "testB": {
+  "condition": "COMBO STOP@caution+BRACE@imminent",
+  "prevented": 53,
+  "caused": 21,
+  "net": 32,
+  "p": 0.0002564885942369217
+ }
+}

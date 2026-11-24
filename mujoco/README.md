@@ -30,6 +30,7 @@ All of this uses **frozen** models and thresholds (trained and chosen on Isaac o
 | `speed_test.py` | milliseconds per prediction on a CPU |
 | `retune_thresholds.py` | alarm thresholds re-tuned on a little healthy MuJoCo data (extra experiment) |
 | `reflex_test.py` | alarm-triggered protective reflex, paired episodes, oracle limits |
+| `reflex_mcnemar.py` | paired McNemar tests on the saved reflex episodes (COMBO vs STOP-only; COMBO vs no reflex) |
 | `paper_figs.py` | figures 15–18 |
 
 **Demos**

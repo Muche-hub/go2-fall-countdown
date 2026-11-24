@@ -18,7 +18,8 @@ GROUPS = {
     "mujoco": ["stats_mujoco.json", "mujoco_zero_shot.txt", "mujoco_zero_shot.json", "mujoco_fall_type.json",
                "warning_time_*.json", "speed_test_*.json", "threshold_retune_*.json", "importance_time_*.json"],
     "studies": ["wide_summary.txt", "wide_summary.json", "both_summary.txt", "both_summary.json"],
-    "reflex": ["reflex/reflex_*_summary.txt", "reflex/reflex_*_summary.json"],
+    "reflex": ["reflex/reflex_*_summary.txt", "reflex/reflex_*_summary.json",
+               "reflex/reflex_*_mcnemar.txt", "reflex/reflex_*_mcnemar.json"],
 }
 n, missing = 0, []
 for group, patterns in GROUPS.items():

@@ -11,23 +11,69 @@ Instead of a single "about to fall: yes / no" classifier with one fixed warning 
 **two-level alarm** (CAUTION: fall within 3 s likely; IMMINENT: fall within 1 s likely) and test whether an
 **alarm-triggered reflex** can actually prevent falls.
 
+**What to trust most.** The main outputs are the **chance curve** (fall within 1 s and within 3 s) and the **two alarms**.
+The "countdown" (a time to fall) is a rough extra: it exists only when the 3 s chance crosses 50 %, which happens
+reliably only in the last ≈ 0.5 s before a fall. Everything is **simulation only** (Isaac Lab, MuJoCo); there is no
+real-robot data yet.
+
+## Which model is which
+
+| Name | Inputs | Seeds | Used for |
+|---|---|---|---|
+| **lstm33** (main model) | 33 signals: gyro, accelerometer, projected gravity, 12 joint positions, 12 joint velocities | 5 (mean ± SD) | all headline numbers below, the paper figures |
+| **lstm21** (robot model) | 21 signals a real Go2 provides: no joint velocities | 5 for the studies; **seed 0 is served** | the API and web page (see [Serving](#serving-api-and-web-page)), the planned real-robot test |
+
+The served model is `lstm21_s0`, the first of five seeds. The five seeds were all trained and scored before it was
+exported, and seed 0 was **not** picked for its results: it is the weakest of the five on IMMINENT (91.3 % of falls
+warned against 93.4 – 94.2 % for the others). The five-seed averages in this README are therefore slightly more
+favourable than what the API serves; the model card in [`serving/README.md`](serving/README.md) gives seed 0's own numbers.
+
 ## Highlights
+
+Every alarm number comes with its cost in the same cell. Source files are in `paper/numbers/`.
 
 | | Result |
 |---|---|
-| Ranking quality (locked Isaac test, 2,816 episodes, 5 seeds) | AUROC **0.955** (fall within 1 s), **0.861** (within 3 s), C-index **0.791** |
-| Alarm | CAUTION warns **99.9 %** of falls (median ≈ 1.5 s ahead); IMMINENT warns **93.2 %** (median ≈ 0.4 s ahead) |
-| Calibration | ECE at 3 s = **0.014** (predicted probabilities are honest) |
-| Baselines | LSTM = TCN = robot-only LSTM; all three beat MLP, logistic regression and a tilt rule (p < 0.01) |
-| Sim-to-sim, zero-shot (MuJoCo, 2,879 episodes, nothing retrained or re-tuned) | AUROC 0.955 → **0.940** (1 s); the MLP drops 0.936 → 0.873 |
-| Sensors | 21 signals any Go2 has (IMU + joint angles) are enough; 64 signals add nothing |
-| Speed | **≈ 3 ms** per prediction on a laptop CPU (1 thread), 20 ms budget |
-| Closed loop | stop-at-CAUTION + brace-at-IMMINENT reflex prevents **19 %** of falls and delays another 36 % (≈ 60 % of a perfect-warning oracle; McNemar p = 0.011 vs stop only) |
-| Known limit | "sinking" falls (legs give way, trunk drops) are hard: IMMINENT catches ≈ 38 % in MuJoCo (49 % after training on both simulators) vs ≈ 96 % of tipping falls |
+| Ranking quality (locked Isaac test, 2,816 episodes, lstm33, 5 seeds) | AUROC **0.955** (fall within 1 s), **0.861** (within 3 s), C-index **0.791** |
+| CAUTION alarm (fall within 3 s likely) | warns **99.9 %** of falls, **66.2 %** at least 1 s ahead (median 1.5 s). **Cost:** **10.0 %** of healthy runs are alarmed (23.9 false alarms per healthy hour) and **89.6 %** of faulty robots that stayed up. A tilt rule also warns 99.8 % of falls, so this number alone does not separate models: lead time does (66.2 % vs 46.8 % warned ≥ 1 s ahead). |
+| IMMINENT alarm (fall within 1 s likely) | warns **93.2 %** of falls, but "warned" means the alarm was on at *some* time in the last 3 s: only **36.8 %** are warned ≥ 0.5 s ahead and **15.7 %** ≥ 1 s ahead (median 0.40 s). **Cost:** 0.0 % of healthy runs, 19.2 % of faulty survivors (budget ≤ 20 %). |
+| Calibration | ECE **0.004** (1 s) and **0.014** (3 s), averaged over all steps, of which only ≈ 10 % are within 3 s of a fall. Near a fall the model *under*-predicts: with a fall 0.5 – 1 s away, the 3 s chance stays below 50 % in 53 % of steps (lstm21 seed 0, `report_test.txt` section 3). The tilt rule has a similar ECE (0.017), so ECE alone does not show the benefit of the LSTM. |
+| Baselines | See [Baselines and their costs](#baselines-and-their-costs). In our main setting (neural nets trained with sensor noise) LSTM ≈ TCN, and both beat MLP, logistic regression and the tilt rule. Under matched training the MLP is as good or better **in distribution**; the sequence model's argument is robustness under a shift (below). |
+| Sim-to-sim, zero-shot (MuJoCo, 2,879 episodes scored, nothing retrained or re-tuned) | AUROC 0.955 → **0.940** (1 s). The alarms degrade more than AUROC: IMMINENT warns **93.2 % → 69.2 %** of falls; CAUTION alarms **10.0 % → 14.8 %** of healthy runs (lstm33; lstm21: 12.6 % → 22.1 %, seed 0: 12.0 % → 26.4 %). The MLP drops 0.936 → 0.873 and alarms **47.1 %** of healthy runs. |
+| Sensors | 21, 33 and 64 signals have the same AUROC (0.953 / 0.955 / 0.955 on validation). More signals do lower CAUTION false alarms: healthy runs alarmed 9.2 % / 8.2 % / 5.3 % (Isaac validation), 22.1 % / 14.8 % / 13.6 % (MuJoCo). So the 21-signal choice costs false alarms (`paper/numbers/studies/wide_summary.txt`). |
+| Speed | ≈ **3 ms** per prediction on a laptop CPU (NumPy, 1 thread; 20 ms budget). Through the HTTP API: median ≈ 8 ms, p99 ≈ 9 – 12 ms ([`serving/latency.txt`](serving/latency.txt)). |
+| Closed loop (MuJoCo, 600 paired episodes, 279 falls without a reflex) | STOP at CAUTION + BRACE at IMMINENT prevents **19.0 %** of falls (95 % CI 14.8 – 24.0), about 62 % of the best perfect-warning reflex (30.5 %), and delays another 36 % by ≈ 2 s. **Cost:** the reflex starts on 24.3 % of healthy robots and makes **21 of 321** robots fall that would not have fallen (6.5 %). Net: 53 falls prevented − 21 caused = **+32**. BRACE at CAUTION alone is net harmful (prevents 62 falls, causes 72). COMBO vs STOP-only: 23 vs 8 falls prevented only by one of them, McNemar exact p = 0.011 (`mujoco/reflex_mcnemar.py`). A 0.1 s extra delay cuts the gain to +5. |
+| Known limit | "sinking" falls (legs give way, trunk drops) are hard: IMMINENT catches ≈ **40 %** in MuJoCo (37.5 % on the held-out half, 48.9 % after training on both simulators) against ≈ **96 %** of tipping falls (all MuJoCo runs, `mujoco_fall_type.json`). |
 
 <p align="center">
   <img src="paper/figures/v2/fig18_sim2sim_summary.png" width="900" alt="Isaac vs MuJoCo">
 </p>
+
+### Baselines and their costs
+
+Locked Isaac test, 5 seeds, mean. Every model's alarm thresholds are its own, chosen on validation (CAUTION: max F1;
+IMMINENT: most falls caught with ≤ 2 % healthy and ≤ 20 % faulty-survivor alarms), so the realised costs differ. A
+comparison at one common false-alarm rate has not been run (see [Status](#status)). Source: `paper/numbers/isaac/final_test.csv`, `stats_test.json`.
+
+| Model | AUROC 1 s | C-index | CAUTION: healthy alarmed | CAUTION: false alarms / h | IMMINENT: falls warned | MuJoCo: AUROC 1 s | MuJoCo: healthy alarmed (CAUTION) |
+|---|---|---|---|---|---|---|---|
+| LSTM (lstm33) | 0.955 | 0.791 | 10.0 % | 23.9 | 93.2 % | 0.940 | 14.8 % |
+| TCN | 0.956 | 0.791 | 4.3 % | 9.5 | 94.5 % | 0.940 | 16.3 % |
+| MLP | 0.936 | 0.735 | 4.5 % | 10.9 | 96.1 % | 0.873 | 47.1 % |
+| Logistic regression | 0.896 | 0.696 | 17.3 % | 55.4 | 81.3 % | 0.888 | 33.2 % |
+| Tilt rule (2 features) | 0.840 | 0.603 | 9.7 % | 42.4 | 86.2 % | 0.833 | — |
+| lstm21 (robot) | 0.954 | — | 12.6 % | — | 93.3 % | 0.939 | 22.1 % |
+
+How to read it:
+- **LSTM and TCN are statistically tied** (AUROC 1 s: difference −0.001, p = 0.12). The TCN has fewer CAUTION false
+  alarms at its own validation threshold, so the choice of the LSTM as main model is not forced by these numbers.
+- **Training condition matters for the MLP.** In the table above all neural networks are trained with sensor noise and
+  tested clean: the LSTM beats the MLP (0.955 vs 0.936, p < 0.01). If **all** models are trained *and* tested clean
+  (`stats_test_clean.json`), the MLP is better: AUROC 1 s 0.961 vs 0.956, C-index 0.793 vs 0.787. If all are trained
+  and tested with noise (`stats_test_noisy_noise1.json`), they tie (0.956 vs 0.955, p = 0.11).
+- **The argument for a sequence model is robustness**, not in-distribution ranking: under the shift to MuJoCo the MLP
+  falls to 0.873 and alarms 47 % of healthy runs. The logistic-regression and tilt-rule baselines are clearly worse everywhere.
+- For the robot-only LSTM (lstm21), no paired significance test against the other models has been saved.
 
 ## How it works
 
@@ -35,57 +81,109 @@ Instead of a single "about to fall: yes / no" classifier with one fixed warning 
    stairs up/down 8 cm). In fault episodes, one or more of 5 causes start after 4–6 s: a hand-like push (30–140 N),
    slip (friction → 0.08…0.01), one weak or dead knee/thigh motor, a 40–120 ms control delay, or an 8–14 kg payload,
    alone or in mixes of 2, 3 or all 5; 80 % gradual, 20 % sudden. 40 % of episodes are healthy. A healthy robot
-   never falls. Fall = roll or pitch > 46°, or trunk on the ground. 16,128 training/validation episodes
-   (seed 2001) and a **locked test set** of 2,816 episodes (seed 3001, opened once).
+   never falls. Fall = roll or pitch > 46° or trunk on the ground (the trunk-contact rule is not used on stairs
+   tiles). 16,128 training/validation episodes (seed 2001) and a **locked test set** of 2,816 episodes (seed 3001).
 2. **Labels.** For every 20-ms step: 30 boxes of 0.1 s, `1` = falls in this box, `0` = watched, no fall,
    `skip` = unknown (after the fall or after the recording ends: censoring).
-3. **Model.** 2-layer LSTM (64 units, ≈ 60 k weights) reads the last 2 s (100 steps × 33 signals) and outputs
-   30 hazards; trained with masked binary cross-entropy (= the survival log-likelihood), dropout 0.3,
+3. **Model.** 2-layer LSTM (64 units; 60,574 weights for lstm33, 57,502 for lstm21) reads the last 2 s (100 steps) and
+   outputs 30 hazards; trained with masked binary cross-entropy (= the survival log-likelihood), dropout 0.3,
    weight decay 1e-3 and sensor-noise augmentation. `P(fall within k boxes) = 1 − ∏(1 − h_j)`.
 4. **Alarm.** CAUTION threshold = max-F1 on validation; IMMINENT threshold = most falls caught with ≤ 2 % healthy
    and ≤ 20 % faulty-survivor alarms on validation; on after 0.1 s, off below 0.7 × threshold.
 5. **Evaluation.** Locked test, 5 seeds, episode-level bootstrap 95 % CIs, paired significance tests; then the
    same frozen models in a **second physics engine (MuJoCo)**; then a closed-loop reflex test.
 
+### Model selection
+
+All choices were made on the validation split (`paper/numbers/isaac/summary.csv`, `window_summary.csv`, `seeds_summary.csv`).
+- **Hidden size.** At matched sensor noise (1.0) the 64-unit LSTM has a lower validation loss than the 128-unit one
+  (0.016941 vs 0.016957) with 3.6 × fewer weights (60,574 vs 219,422).
+- **Window.** Validation loss favours shorter windows (0.5 s: 0.015349, 1 s: 0.015959, 2 s: 0.016941, 4 s: 0.017905) and so
+  do healthy false alarms (4.0 % at 0.5 s, 6.5 % at 2 s), while AUROC at 3 s favours longer ones (0.867, 0.875, 0.888,
+  0.893). Validation losses of different windows are not strictly comparable. We use 2 s.
+  <!-- TODO (Muche): add one sentence on why 2 s was chosen -->
+- **Baselines.** Logistic regression has one configuration (no sweep); MLP and TCN widths were swept on validation.
+
+### Locked test set: what "locked" means here
+
+The locked test set (seed 3001) was never used for training or tuning.
+- The **main LSTM and logistic regression were scored once**, at the git tag `locked-test-done`, with every choice
+  (thresholds, hyper-parameters) fixed on validation first (tag `final-val`).
+- **Every other model was trained afterwards and scored on the same set**: MLP, TCN, tilt rule, the sensor ablation,
+  leave-one-out, robust-training, sensor-corruption and matched-condition runs, and the deployment models including
+  lstm21. Their choices were made on validation only, but their test numbers are **not first looks**.
+- The sensor-ablation results on the test set already existed when the 21-input model was designed, so that design
+  choice may have been informed by them. The validation-set ablation is in the local `results/` folder.
+- No further scoring on the locked set is planned; any new run would be reported as post hoc.
+
+## Serving: API and web page
+
+A small serving layer makes lstm21, the 21-input model (no joint velocities), usable from other
+programs: a FastAPI web API and a Streamlit page, both in Docker. The model runs in plain numpy
+(`mujoco/np_predictor.py`), so no PyTorch is needed.
+
+```bash
+docker compose up -d --build
+```
+
+The API is at http://127.0.0.1:8000 and the page at http://127.0.0.1:8501. The API takes the four
+sensor groups at 50 Hz and returns, at every step, the chance of a fall within 1 s and within 3 s,
+the CAUTION and IMMINENT alarms, and a rough countdown. The guide, the model card, the tests and
+the latency are in [serving/README.md](serving/README.md).
+
 ## Repository layout
 
 ```
 go2-fall-countdown/
 ├── README.md
-├── requirements.txt
-├── isaac/                  1. record the data in Isaac Lab
-├── tools/                  2. survival labels, data checks, collect_paper.py
-├── train/                  3. data cache, models, training, scoring, statistics, tables, figures
-│   └── experiments/           experiment scripts (tuning, baselines, ablation, leave-one-out, locked test, ...)
-├── mujoco/                 4. second simulator: zero-shot test, demos, warning time, speed, reflex, figures 15-18
-│   └── dev/                   diagnostics used while porting to MuJoCo
-├── paper/                  everything the paper uses
-│   ├── figures/
-│   │   ├── v2/                current figures and LaTeX table
-│   │   └── v1/                first figure set (kept for reference)
-│   └── numbers/               result summaries
-│       ├── isaac/
-│       ├── mujoco/
-│       ├── studies/
-│       └── reflex/
-└── archive/
-    └── old_project/           reference copies from the earlier fall-prediction project
+├── requirements.txt         research code (MuJoCo part)
+├── isaac/                   1. record the data in Isaac Lab
+├── tools/                   2. survival labels, data checks, collect_paper.py
+├── train/                   3. data cache, models, training, scoring, statistics, tables, figures
+│   └── experiments/            experiment scripts (tuning, baselines, ablation, leave-one-out, locked test, ...)
+├── mujoco/                  4. second simulator: zero-shot test, demos, warning time, speed, reflex, figures 15-18
+│   └── dev/                    diagnostics used while porting to MuJoCo
+├── paper/                   everything the paper uses
+│   ├── figures/                v2/ current figures and LaTeX table; v1/ first figure set
+│   └── numbers/                result summaries: isaac/ mujoco/ studies/ reflex/
+├── archive/old_project/     reference copies from the earlier fall-prediction project
+├── serving/                 5. API (FastAPI), model card, latency
+├── src/go2countdown/        serving: input checks and output logic
+├── ui/                      serving: Streamlit page
+├── tests/                   serving: 85 tests and 30 test episodes
+├── scripts/                 serving: container checks, latency measurement, test-fixture builder
+├── models/lstm21.npz        the served predictor (md5 42624dbb076dc2318a160e8432cd000d)
+├── Dockerfile.api, Dockerfile.ui, docker-compose.yml, requirements-*.txt, pyproject.toml
+└── CLAUDE.md                notes for the AI coding assistant used on the serving layer
 ```
 
-Every folder has its own README listing its files. **Looking for a number from the paper?** It is in
-`paper/numbers/` (see `paper/README.md` for which file holds what).
+The research folders (`isaac/`, `tools/`, `train/`, `mujoco/`, `paper/`, `archive/`) each have their own README listing
+their files; the serving code is documented in [`serving/README.md`](serving/README.md). **Looking for a number from the
+paper?** It is in `paper/numbers/` (see `paper/README.md` for which file holds what).
 
-Data, model checkpoints, caches, per-run outputs (`results/`) and videos stay local and are not in this repository.
+## Data and models: what is and is not here
+
+| Item | In this repository? |
+|---|---|
+| Result summaries behind every table and figure | yes: `paper/numbers/` |
+| Served predictor lstm21 (seed 0) | yes: `models/lstm21.npz` |
+| 30 MuJoCo test episodes with expected alarm times | yes: `tests/data/` |
+| Recorded episodes (Isaac, MuJoCo), caches | no (size). Re-record with the seeds in [Reproducing](#reproducing). |
+| Walking-policy checkpoint `model_15998.pt`, lstm33 and baseline checkpoints | no. Ask the authors. |
+| Per-run outputs (`results/`) | no: local working folder; `tools/collect_paper.py` copies the summaries into `paper/numbers/` |
 
 ## Reproducing
 
 Requirements: Ubuntu, an NVIDIA GPU, [Isaac Lab](https://github.com/isaac-sim/IsaacLab) with
 [unitree_rl_lab](https://github.com/unitreerobotics/unitree_rl_lab) (recording and training), and a separate
-Python with the packages in `requirements.txt` (MuJoCo part; tested with MuJoCo 3.9.0, NumPy 1.26). Paths assume
-the project lives in `~/go2_fall_countdown`; `PY=~/isaaclab/IsaacLab/isaaclab.sh`; the walking-policy checkpoint
-is found through `GO2_POLICY_CKPT` / `GO2_POLICY_PT` (defaults under `~/unitree_rl_lab/logs/`).
+Python with the packages in `requirements.txt` (MuJoCo part; tested with MuJoCo 3.9.0, NumPy 1.26; Isaac Lab and
+unitree_rl_lab versions are not pinned). **Clone into `~/go2_fall_countdown`**: the research scripts use that path.
+`PY=~/isaaclab/IsaacLab/isaaclab.sh`; the walking-policy checkpoint is found through `GO2_POLICY_CKPT` /
+`GO2_POLICY_PT` (defaults under `~/unitree_rl_lab/logs/`).
 
 ```bash
+git clone https://github.com/Muche-hub/go2-fall-countdown.git ~/go2_fall_countdown
+
 # 1. record (Isaac Lab): training set and locked test set
 bash isaac/run_batches.sh data/full   2001 63
 bash isaac/run_batches.sh data/locked 3001 11
@@ -95,14 +193,14 @@ $PY -p tools/build_labels.py data/full
 $PY -p tools/build_labels.py data/full --horizon 5
 $PY -p train/prepare.py --data data/full --labels full_labels,full_labels_5s --out data/full_cache
 
-# 3. train and compare (each script trains, then scores on validation; locked set untouched)
+# 3. train and compare (each script trains, then scores on validation)
 bash train/experiments/sweep.sh             # LSTM tuning (validation only)
 bash train/experiments/stage2.sh            # window length, seeds 1-4, sensor-noise robustness
 bash train/experiments/baselines.sh         # TCN, MLP, tilt rule
 bash train/experiments/fair.sh              # equal-footing comparison, robot-only 21-signal model
 bash train/experiments/overnight.sh         # sensor ablation, leave-one-out, realistic sensor corruption
 
-# 4. the one-time locked test, statistics and figures
+# 4. the locked test (see "Locked test set" above for what was scored when), statistics and figures
 bash train/experiments/locked_test.sh
 
 # 5. MuJoCo sim-to-sim (zero-shot)
@@ -117,6 +215,7 @@ python3 mujoco/warning_time.py; python3 mujoco/speed_test.py --threads 1; python
 bash train/experiments/overnight_wide.sh    # 33 vs 64 signals
 bash train/experiments/run_both.sh          # train on both simulators
 python3 mujoco/reflex_test.py               # alarm-triggered reflex, paired episodes
+python3 mujoco/reflex_mcnemar.py            # paired tests on the reflex episodes
 python3 mujoco/paper_figs.py                # figures 15-18
 python3 tools/collect_paper.py              # copy the summaries into paper/numbers/
 
@@ -131,8 +230,23 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 - [x] Sensor ablation, leave-one-out, sensor corruption, interpretability
 - [x] MuJoCo zero-shot sim-to-sim, fall-type analysis, training on both simulators
 - [x] Warning time, CPU speed, alarm-triggered reflex
-- [ ] Real-robot test (shadow mode first, then safe pushes, slips and falls)
-- [ ] Final locked-test run of the newest models, paper
+- [x] Serving layer: API, web page, Docker, tests, model card
+- [ ] Baseline comparison at one common false-alarm rate (set on validation)
+- [ ] Real-robot test (shadow mode first, then safe pushes, slips and falls). **Not measured:** sim-to-real shift.
+      The constraints we can report today are latency, false-alarm cost and sim-to-sim shift.
+- [ ] Paper
+
+## Who did what
+
+| Part | Muche Abere Workie | Rakan Bou Hatoum Hamadeh |
+|---|---|---|
+| Data recording (Isaac Lab, MuJoCo), labels, survival model, training, baselines | ✔ | |
+| Statistics, sensor studies, MuJoCo sim-to-sim, reflex test, figures and tables | ✔ | |
+| Serving layer: API, web page, Docker, tests, model card, latency | | ✔ |
+| Independent review of the repository and README numbers | | ✔ |
+| README and report | ✔ (research) | ✔ (serving) |
+
+Each author answers questions about their own half and has read the other's.
 
 ## Authors
 

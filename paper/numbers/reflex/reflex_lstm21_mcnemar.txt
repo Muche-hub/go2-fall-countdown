@@ -1,0 +1,11 @@
+PAIRED TESTS ON THE REFLEX EPISODES  model lstm21  (600 paired episodes, 279 fell without a reflex)
+source: results/reflex/reflex_lstm21_rows.csv
+
+Test A  among the 279 falls without a reflex:  'COMBO STOP@caution+BRACE@imminent'  vs  'STOP @ caution'
+   prevented only by the first : 23
+   prevented only by the second: 8
+   McNemar exact two-sided p   : 0.0107
+
+Test B  all 600 episodes:  'COMBO STOP@caution+BRACE@imminent'  vs  no reflex
+   falls prevented: 53     falls caused: 21     net: +32
+   McNemar exact two-sided p   : 0.0002565

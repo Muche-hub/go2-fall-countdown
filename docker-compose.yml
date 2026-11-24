@@ -1,0 +1,29 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      # 127.0.0.1: only this machine can reach the port, not other machines on the network
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      # python:slim has no curl; urlopen raises an error (the check fails) when /health does not answer
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      # inside compose, the API is reached by its service name
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        # start the page only once the API answers /health
+        condition: service_healthy

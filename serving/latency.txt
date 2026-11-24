@@ -1,0 +1,193 @@
+This file holds four runs of scripts/measure_latency.py, 23 Nov 2026 (this note added by hand):
+  before 1, before 2: the api container without OPENBLAS_NUM_THREADS (numpy may use many threads)
+  after 1, after 2:   the api container with OPENBLAS_NUM_THREADS=1 (Dockerfile.api)
+Rule, set before the runs: keep the setting only if both 'after' runs have a lower HTTP p99 and fewer
+calls over 20 ms than both 'before' runs.
+  HTTP p99:      before 21.89, 19.11 ms   after 8.98, 9.44 ms
+  over 20 ms:    before 29, 12 calls      after 0, 0 calls
+Decision: kept. Dockerfile.api ships OPENBLAS_NUM_THREADS=1, so the 'after' runs describe the shipped API.
+The in-process rows (model alone, window_step) run on the host and do not depend on this setting.
+
+====================================================================================================
+
+Run: before 1
+Latency of one /predict/window step (model lstm21)
+Date: 2026-11-23 15:27
+Machine: Apple M3 Pro, macOS 27.0.1
+Host (.venv): Python 3.14.8, numpy 2.3.5, default numpy threads
+API container pins: python:3.14.10-slim (Dockerfile.api), numpy==2.3.5 (requirements-serving.txt)
+Docker Desktop: 11 CPUs, 7.7 GiB memory, shared by the containers
+api container: no CPU limit, no memory limit
+api container setting: OPENBLAS_NUM_THREADS not set
+
+Inputs: 2,100 windows of the last 104 steps (one /predict/window request each), spread
+  evenly over the 21,214 full windows of the 30 runs in tests/data. All three measurements use the
+  same windows in the same order.
+Each measurement: 100 warm-up calls not counted, then 2,000 timed calls (time.perf_counter).
+Model alone: NumpyLSTM.danger on the last 100 steps, then 1 - cumprod(1 - h): exactly what
+  mujoco/speed_test.py times. In-process, on a float32 array.
+window_step: output.window_step on all 104 steps (chance_episode on 5 windows of 100 steps,
+  the alarm flags and the outputs): the model part of /predict/window. In-process, no JSON, no input checks.
+HTTP: POST /predict/window to the api container at 127.0.0.1:8000, one request after another on one
+  persistent connection (http.client). Request bodies (mean 46.4 kB) are encoded before timing;
+  each time runs from sending the request to reading the whole answer, so it is the whole API call:
+  JSON parsing, input checks, warnings, the model and the network.
+Budget: 20 ms per step (one step at 50 Hz).
+
+Times in ms                 median     p99     max  over 20 ms  over 1 s
+Model alone, 1 window         2.03    2.13    2.53           0         0
+window_step, 104 steps        4.02    4.11    4.32           0         0
+HTTP /predict/window         14.20   21.89   80.71          29         0
+p99 is the 99th percentile. 'over 1 s' counts all 2,100 calls, warm-up included;
+the other columns use the 2,000 timed calls.
+
+Notes
+- mujoco/speed_test.py times the model alone; its saved result (paper/numbers/mujoco/speed_test_1.json)
+  gives lstm21 a median of 2.94 ms on an Intel(R) Core(TM) i7-14650HX, 1 thread.
+  The 'Model alone' row measures the same thing on this machine; the HTTP row is the whole API call.
+- If the predictor ran on the robot itself, it would run in-process (numpy only, no HTTP), so the
+  window_step row is the relevant one there; the HTTP row is the cost of serving it over a network.
+- window_step computes 5 windows, not 1: an alarm that was off switches on only when the last
+  5 chances are all at or above its level, so all 5 are needed (CLAUDE.md, API).
+- In-process runs with the host's numpy on macOS. HTTP runs inside the Linux container, behind
+  Docker Desktop's port forwarding. So HTTP minus in-process is not only HTTP overhead: it also
+  includes a different numpy build, the Docker VM (virtual machine) and the port forwarding.
+- Measured on a laptop (Apple M3 Pro), not on the Go2's onboard computer. One client, one request at a time.
+
+====================================================================================================
+
+Run: before 2
+Latency of one /predict/window step (model lstm21)
+Date: 2026-11-23 15:27
+Machine: Apple M3 Pro, macOS 27.0.1
+Host (.venv): Python 3.14.8, numpy 2.3.5, default numpy threads
+API container pins: python:3.14.10-slim (Dockerfile.api), numpy==2.3.5 (requirements-serving.txt)
+Docker Desktop: 11 CPUs, 7.7 GiB memory, shared by the containers
+api container: no CPU limit, no memory limit
+api container setting: OPENBLAS_NUM_THREADS not set
+
+Inputs: 2,100 windows of the last 104 steps (one /predict/window request each), spread
+  evenly over the 21,214 full windows of the 30 runs in tests/data. All three measurements use the
+  same windows in the same order.
+Each measurement: 100 warm-up calls not counted, then 2,000 timed calls (time.perf_counter).
+Model alone: NumpyLSTM.danger on the last 100 steps, then 1 - cumprod(1 - h): exactly what
+  mujoco/speed_test.py times. In-process, on a float32 array.
+window_step: output.window_step on all 104 steps (chance_episode on 5 windows of 100 steps,
+  the alarm flags and the outputs): the model part of /predict/window. In-process, no JSON, no input checks.
+HTTP: POST /predict/window to the api container at 127.0.0.1:8000, one request after another on one
+  persistent connection (http.client). Request bodies (mean 46.4 kB) are encoded before timing;
+  each time runs from sending the request to reading the whole answer, so it is the whole API call:
+  JSON parsing, input checks, warnings, the model and the network.
+Budget: 20 ms per step (one step at 50 Hz).
+
+Times in ms                 median     p99     max  over 20 ms  over 1 s
+Model alone, 1 window         2.04    2.33    9.82           0         0
+window_step, 104 steps        4.05    4.19    5.04           0         0
+HTTP /predict/window         14.64   19.11   43.29          12         0
+p99 is the 99th percentile. 'over 1 s' counts all 2,100 calls, warm-up included;
+the other columns use the 2,000 timed calls.
+
+Notes
+- mujoco/speed_test.py times the model alone; its saved result (paper/numbers/mujoco/speed_test_1.json)
+  gives lstm21 a median of 2.94 ms on an Intel(R) Core(TM) i7-14650HX, 1 thread.
+  The 'Model alone' row measures the same thing on this machine; the HTTP row is the whole API call.
+- If the predictor ran on the robot itself, it would run in-process (numpy only, no HTTP), so the
+  window_step row is the relevant one there; the HTTP row is the cost of serving it over a network.
+- window_step computes 5 windows, not 1: an alarm that was off switches on only when the last
+  5 chances are all at or above its level, so all 5 are needed (CLAUDE.md, API).
+- In-process runs with the host's numpy on macOS. HTTP runs inside the Linux container, behind
+  Docker Desktop's port forwarding. So HTTP minus in-process is not only HTTP overhead: it also
+  includes a different numpy build, the Docker VM (virtual machine) and the port forwarding.
+- Measured on a laptop (Apple M3 Pro), not on the Go2's onboard computer. One client, one request at a time.
+
+====================================================================================================
+
+Run: after 1
+Latency of one /predict/window step (model lstm21)
+Date: 2026-11-23 15:29
+Machine: Apple M3 Pro, macOS 27.0.1
+Host (.venv): Python 3.14.8, numpy 2.3.5, default numpy threads
+API container pins: python:3.14.10-slim (Dockerfile.api), numpy==2.3.5 (requirements-serving.txt)
+Docker Desktop: 11 CPUs, 7.7 GiB memory, shared by the containers
+api container: no CPU limit, no memory limit
+api container setting: OPENBLAS_NUM_THREADS=1
+
+Inputs: 2,100 windows of the last 104 steps (one /predict/window request each), spread
+  evenly over the 21,214 full windows of the 30 runs in tests/data. All three measurements use the
+  same windows in the same order.
+Each measurement: 100 warm-up calls not counted, then 2,000 timed calls (time.perf_counter).
+Model alone: NumpyLSTM.danger on the last 100 steps, then 1 - cumprod(1 - h): exactly what
+  mujoco/speed_test.py times. In-process, on a float32 array.
+window_step: output.window_step on all 104 steps (chance_episode on 5 windows of 100 steps,
+  the alarm flags and the outputs): the model part of /predict/window. In-process, no JSON, no input checks.
+HTTP: POST /predict/window to the api container at 127.0.0.1:8000, one request after another on one
+  persistent connection (http.client). Request bodies (mean 46.4 kB) are encoded before timing;
+  each time runs from sending the request to reading the whole answer, so it is the whole API call:
+  JSON parsing, input checks, warnings, the model and the network.
+Budget: 20 ms per step (one step at 50 Hz).
+
+Times in ms                 median     p99     max  over 20 ms  over 1 s
+Model alone, 1 window         2.02    2.22    4.90           0         0
+window_step, 104 steps        4.02    4.11    4.31           0         0
+HTTP /predict/window          7.77    8.98   10.86           0         0
+p99 is the 99th percentile. 'over 1 s' counts all 2,100 calls, warm-up included;
+the other columns use the 2,000 timed calls.
+
+Notes
+- mujoco/speed_test.py times the model alone; its saved result (paper/numbers/mujoco/speed_test_1.json)
+  gives lstm21 a median of 2.94 ms on an Intel(R) Core(TM) i7-14650HX, 1 thread.
+  The 'Model alone' row measures the same thing on this machine; the HTTP row is the whole API call.
+- If the predictor ran on the robot itself, it would run in-process (numpy only, no HTTP), so the
+  window_step row is the relevant one there; the HTTP row is the cost of serving it over a network.
+- window_step computes 5 windows, not 1: an alarm that was off switches on only when the last
+  5 chances are all at or above its level, so all 5 are needed (CLAUDE.md, API).
+- In-process runs with the host's numpy on macOS. HTTP runs inside the Linux container, behind
+  Docker Desktop's port forwarding. So HTTP minus in-process is not only HTTP overhead: it also
+  includes a different numpy build, the Docker VM (virtual machine) and the port forwarding.
+- Measured on a laptop (Apple M3 Pro), not on the Go2's onboard computer. One client, one request at a time.
+
+====================================================================================================
+
+Run: after 2
+Latency of one /predict/window step (model lstm21)
+Date: 2026-11-23 15:30
+Machine: Apple M3 Pro, macOS 27.0.1
+Host (.venv): Python 3.14.8, numpy 2.3.5, default numpy threads
+API container pins: python:3.14.10-slim (Dockerfile.api), numpy==2.3.5 (requirements-serving.txt)
+Docker Desktop: 11 CPUs, 7.7 GiB memory, shared by the containers
+api container: no CPU limit, no memory limit
+api container setting: OPENBLAS_NUM_THREADS=1
+
+Inputs: 2,100 windows of the last 104 steps (one /predict/window request each), spread
+  evenly over the 21,214 full windows of the 30 runs in tests/data. All three measurements use the
+  same windows in the same order.
+Each measurement: 100 warm-up calls not counted, then 2,000 timed calls (time.perf_counter).
+Model alone: NumpyLSTM.danger on the last 100 steps, then 1 - cumprod(1 - h): exactly what
+  mujoco/speed_test.py times. In-process, on a float32 array.
+window_step: output.window_step on all 104 steps (chance_episode on 5 windows of 100 steps,
+  the alarm flags and the outputs): the model part of /predict/window. In-process, no JSON, no input checks.
+HTTP: POST /predict/window to the api container at 127.0.0.1:8000, one request after another on one
+  persistent connection (http.client). Request bodies (mean 46.4 kB) are encoded before timing;
+  each time runs from sending the request to reading the whole answer, so it is the whole API call:
+  JSON parsing, input checks, warnings, the model and the network.
+Budget: 20 ms per step (one step at 50 Hz).
+
+Times in ms                 median     p99     max  over 20 ms  over 1 s
+Model alone, 1 window         2.00    2.08    2.21           0         0
+window_step, 104 steps        4.03    6.07   16.32           0         0
+HTTP /predict/window          7.80    9.44   11.26           0         0
+p99 is the 99th percentile. 'over 1 s' counts all 2,100 calls, warm-up included;
+the other columns use the 2,000 timed calls.
+
+Notes
+- mujoco/speed_test.py times the model alone; its saved result (paper/numbers/mujoco/speed_test_1.json)
+  gives lstm21 a median of 2.94 ms on an Intel(R) Core(TM) i7-14650HX, 1 thread.
+  The 'Model alone' row measures the same thing on this machine; the HTTP row is the whole API call.
+- If the predictor ran on the robot itself, it would run in-process (numpy only, no HTTP), so the
+  window_step row is the relevant one there; the HTTP row is the cost of serving it over a network.
+- window_step computes 5 windows, not 1: an alarm that was off switches on only when the last
+  5 chances are all at or above its level, so all 5 are needed (CLAUDE.md, API).
+- In-process runs with the host's numpy on macOS. HTTP runs inside the Linux container, behind
+  Docker Desktop's port forwarding. So HTTP minus in-process is not only HTTP overhead: it also
+  includes a different numpy build, the Docker VM (virtual machine) and the port forwarding.
+- Measured on a laptop (Apple M3 Pro), not on the Go2's onboard computer. One client, one request at a time.

@@ -1,0 +1,13 @@
+# send only what the two images need to the Docker build
+*
+!requirements-serving.txt
+!src/
+!serving/
+!models/
+!mujoco/np_predictor.py
+!requirements-ui.txt
+!ui/
+!tests/data/*.npz
+!tests/data/runs.csv
+**/__pycache__
+**/.DS_Store

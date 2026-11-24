@@ -1,0 +1,6 @@
+# pytest settings only; the serving code is not installed as a package.
+# "src" lets tests import go2countdown, "." lets them import serving.api,
+# "mujoco" lets them import np_predictor (the model code, used as is).
+[tool.pytest.ini_options]
+pythonpath = ["src", ".", "mujoco"]
+testpaths = ["tests"]

@@ -1,0 +1,26 @@
+FROM python:3.14.10-slim
+WORKDIR /app
+
+# dependencies first, so a code change does not reinstall them
+COPY requirements-ui.txt .
+RUN pip install --no-cache-dir -r requirements-ui.txt
+
+# the page and the 30 fixture runs it offers (runs.csv and the .npz files; .dockerignore leaves out the traces)
+COPY ui/ ui/
+COPY tests/data/ tests/data/
+# go2countdown for load_run and warning_time; it imports np_predictor, so that one file comes too.
+# The page never loads the model: every prediction comes from the API over HTTP.
+COPY src/go2countdown/ src/go2countdown/
+COPY mujoco/np_predictor.py mujoco/np_predictor.py
+
+# run as an ordinary user, not root; Streamlit and matplotlib keep small config and cache files in its home folder
+RUN useradd --create-home app
+USER app
+
+ENV PYTHONPATH=/app/src:/app/mujoco
+EXPOSE 8501
+# 0.0.0.0 so the port mapping from the host reaches the page; headless: no "open a browser" prompt;
+# gatherUsageStats false: Streamlit sends no usage statistics;
+# serverAddress localhost: the address shown in the log, set so Streamlit does not ask checkip.amazonaws.com
+# for this machine's public address at every start
+CMD ["streamlit", "run", "ui/app.py", "--server.address", "0.0.0.0", "--server.port", "8501", "--server.headless", "true", "--browser.gatherUsageStats", "false", "--browser.serverAddress", "localhost"]

@@ -186,7 +186,7 @@ At startup the API loads the model (self-check and `cols` check), checks it agai
 **Measured on 23 Nov 2026:**
 - the container is healthy, with the port bound to `127.0.0.1:8000`;
 - it runs as user id 1000 (`app`);
-- `/app` holds only the 8 copied files;
+- `/app` holds only the copied files: 8 on 23 Nov, 10 since step 8 (checked 25 Nov 2026). The two extra are `serving/README.md` and `serving/latency.txt`, which come in through `COPY serving/`. They are harmless: the API never reads them. Kept in the image (Rak, 25 Nov 2026);
 - Python 3.14.10 and numpy 2.3.5; `check_err` 2.2e-08;
 - the image is 329 MB.
 

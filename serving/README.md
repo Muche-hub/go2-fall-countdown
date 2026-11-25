@@ -483,18 +483,25 @@ From serving/latency.txt ("after 1"; Apple M3 Pro laptop, 23 Nov 2026; the API c
 | HTTP `/predict/window` | 7.77 | 8.98 | 10.86 | 0 |
 
 A second run ("after 2") gave HTTP a median of 7.80 ms, a p99 of 9.44 ms and 0 calls over 20 ms.
+During the review on 23 Nov 2026, three shorter probes (50 warm-up calls, then 500 timed calls each,
+on windows from three runs) gave a median of 7.48 to 7.62 ms and a p99 of 8.97, 10.72 and 11.68 ms.
+One of those calls took 30.9 ms.
 
 **How to read this.** The 20 ms budget is met in-process: if the predictor ran on the robot itself, it
 would run in numpy without HTTP, and `window_step` takes about 4 ms. HTTP through Docker Desktop on a
-laptop is the demonstration setup. With `OPENBLAS_NUM_THREADS=1` its p99 is under 10 ms. The model
-alone takes about 2 ms here; `mujoco/speed_test.py` measured 2.94 ms on an Intel i7-14650HX with one
-thread.
+laptop is the demonstration setup. With `OPENBLAS_NUM_THREADS=1`, its median is about 7.5 to 7.8 ms
+and its p99 about 9 to 12 ms across runs, and an occasional single call still takes more than 20 ms.
+The model alone takes about 2 ms here; `mujoco/speed_test.py` measured 2.94 ms on an Intel i7-14650HX
+with one thread.
 
 **The OPENBLAS_NUM_THREADS experiment.** Without the setting, numpy in the container used several
 threads for these tiny matrices. Two runs gave an HTTP median of about 14.2 to 14.6 ms, a p99 of
 19.1 to 21.9 ms, and 12 to 29 of 2,000 calls over 20 ms. With the setting, two runs gave about 7.8 ms,
 a p99 of 9.0 to 9.4 ms, and no call over 20 ms. The rule to keep the setting was fixed before the
-runs. All four reports are in serving/latency.txt.
+runs. All four reports are in serving/latency.txt. `mujoco/speed_test.py` points the same way for the
+model alone on the Intel i7-14650HX: with all threads, paper/numbers/mujoco/speed_test_all.json gives
+a median of 9.28 ms and a p99 of 42.7 ms, against 2.94 ms and 3.45 ms with one thread
+(speed_test_1.json).
 
 Limits of these numbers: measured on a laptop, not on the Go2's onboard computer, with one client
 sending one request at a time. To measure again, start the API container and run

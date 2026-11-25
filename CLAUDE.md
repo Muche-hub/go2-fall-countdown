@@ -315,6 +315,8 @@ That leaves about 1.6 ms for Docker's networking. So most of the earlier 7 ms ca
 
 **Reading the numbers:**
 - `speed_test_1.json` gives the model alone a median of 2.94 ms on an Intel i7-14650HX with 1 thread; here it is about 2.0 ms.
+- `speed_test_all.json` (same machine, all threads) gives the model alone a median of 9.28 ms and a p99 of 42.7 ms, against 2.94 ms and 3.45 ms with 1 thread. This supports `OPENBLAS_NUM_THREADS=1`.
+- The review (finding m7, `.scratch/review/REVIEW.md`, 23 Nov 2026) ran three shorter HTTP probes: 50 warm-up calls, then 500 timed calls each, on windows from m00162, m00005 and m00534 (`.scratch/review/latency_probe.py`). Median 7.48 to 7.62 ms; p99 8.97, 10.72 and 11.68 ms; one call took 30.9 ms. With the two "after" runs: HTTP median about 7.5 to 7.8 ms, p99 about 9 to 12 ms across runs, and an occasional single call above 20 ms.
 - If the predictor ran on the robot itself, it would run in-process (numpy only, no HTTP), so the `window_step` row (about 4 ms) is the relevant one there. The HTTP row is the cost of serving it over a network (Rak's note, also in `latency.txt`).
 - Step 8's README uses this framing (Rak, 23 Nov 2026): the 20 ms budget is met in-process (`window_step` about 4 ms), and HTTP through Docker Desktop on a laptop is the demonstration setup.
 
@@ -408,11 +410,13 @@ Three sources, each computed differently (read in the code):
   - `OPENBLAS_NUM_THREADS=1` in `Dockerfile.api`, kept by the two-runs-each rule (see Latency);
   - option 2 (smaller requests) skipped.
 - Step 8 (Rak, 23 Nov 2026):
-  - the README says the 20 ms budget is met in-process (`window_step` about 4 ms), and that HTTP through Docker Desktop on a laptop is the demonstration setup (p99 under 10 ms with `OPENBLAS_NUM_THREADS=1`);
+  - the README says the 20 ms budget is met in-process (`window_step` about 4 ms), and that HTTP through Docker Desktop on a laptop is the demonstration setup (with `OPENBLAS_NUM_THREADS=1`, median about 7.5 to 7.8 ms and p99 about 9 to 12 ms across runs; occasional single calls above 20 ms);
   - the model card leads with lstm21's MuJoCo numbers under the served rule (`mujoco_zero_shot.json`, index 0), then the fall-type split and the re-tuning experiment, each labelled with its method;
   - the re-tuning table includes the IMMINENT columns;
   - the root README section is a draft in `.scratch/root_readme_serving_section.md`, pasted by Rak.
+- Review fixes on `serving-fixes` (Rak, 25 Nov 2026):
+  - m7: `serving/README.md` gives the HTTP spread (median about 7.5 to 7.8 ms, p99 about 9 to 12 ms across runs, occasional single calls above 20 ms) in place of "p99 under 10 ms", and cites `speed_test_all.json` for `OPENBLAS_NUM_THREADS=1`.
 
 ## Open decisions (do not guess)
 
-- None at the end of step 8. Next, from the port plan's "Done when": Rak runs `claude_setup/reviewer_prompt.md` on the new repo.
+- None. The review is done (`.scratch/review/REVIEW.md`); fix m7 is committed on `serving-fixes`, and m8 (rebuild both images from HEAD, rerun every check and pytest) comes next.

@@ -416,7 +416,13 @@ Three sources, each computed differently (read in the code):
   - the root README section is a draft in `.scratch/root_readme_serving_section.md`, pasted by Rak.
 - Review fixes on `serving-fixes` (Rak, 25 Nov 2026):
   - m7: `serving/README.md` gives the HTTP spread (median about 7.5 to 7.8 ms, p99 about 9 to 12 ms across runs, occasional single calls above 20 ms) in place of "p99 under 10 ms", and cites `speed_test_all.json` for `OPENBLAS_NUM_THREADS=1`.
+  - m8: both images rebuilt from the m7 commit 5566769 (committed 09:58:21), with a clean tree. The api image was created at 09:59:53 and the ui image at 10:01:06. Every file in them is byte-identical to HEAD (md5: 10 files in the api image, 37 in the ui image). Sizes are 329 MB and 939 MB, and both run as user id 1000. Then these all passed:
+    - `check_ui_pins.py`: 40 packages;
+    - `check_api_container.py`: 30 runs (24,304 steps), the largest chance difference 4.4e-16 to local and 5.0e-07 to Muche's traces, both rejections, 522 window calls for m00162;
+    - `check_ui_container.py`;
+    - `check_page.py` locally, with `--api-down`, and inside the ui container;
+    - pytest: 85 passed in 130 s, with the one starlette warning.
 
 ## Open decisions (do not guess)
 
-- None. The review is done (`.scratch/review/REVIEW.md`); fix m7 is committed on `serving-fixes`, and m8 (rebuild both images from HEAD, rerun every check and pytest) comes next.
+- None. The review is done (`.scratch/review/REVIEW.md`); fixes m7 and m8 are committed on `serving-fixes`.

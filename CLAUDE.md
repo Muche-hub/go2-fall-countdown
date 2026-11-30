@@ -186,7 +186,7 @@ At startup the API loads the model (self-check and `cols` check), checks it agai
 **Measured on 23 Nov 2026:**
 - the container is healthy, with the port bound to `127.0.0.1:8000`;
 - it runs as user id 1000 (`app`);
-- `/app` holds only the copied files: 8 on 23 Nov, 10 since step 8 (checked 25 Nov 2026). The two extra are `serving/README.md` and `serving/latency.txt`, which come in through `COPY serving/`. They are harmless: the API never reads them. Kept in the image (Rak, 25 Nov 2026);
+- `/app` holds only the copied files: 8 on 23 Nov, 10 since step 8 (checked 25 Nov 2026), 11 after batch B adds `serving/reliability.txt` (`COPY serving/`; not rechecked in a container). The two extra are `serving/README.md` and `serving/latency.txt`, which come in through `COPY serving/`. They are harmless: the API never reads them. Kept in the image (Rak, 25 Nov 2026);
 - Python 3.14.10 and numpy 2.3.5; `check_err` 2.2e-08;
 - the image is 329 MB.
 
@@ -383,11 +383,11 @@ Three sources, each computed differently (read in the code):
 ## Code layout (new files only)
 
     CLAUDE.md, pyproject.toml (pytest settings only: pythonpath = ["src", ".", "mujoco"])
-    serving/__init__.py (empty), api.py, README.md, latency.txt
+    serving/__init__.py (empty), api.py, README.md, latency.txt, reliability.txt
     src/go2countdown/__init__.py, data.py (input checks), output.py (status, chances, countdown, summary)
     models/lstm21.npz
     ui/app.py
-    tests/test_api.py, test_data.py, test_window.py, test_reference.py, tests/data/*.npz, tests/data/runs.csv, tests/data/traces/*.csv
+    tests/test_api.py, test_data.py, test_window.py, test_reference.py, test_reliability.py, tests/data/*.npz, tests/data/runs.csv, tests/data/traces/*.csv
     scripts/make_test_fixtures.py, measure_latency.py, scripts/checks/*
     Dockerfile.api, Dockerfile.ui, docker-compose.yml, .dockerignore
     requirements-serving.txt, requirements-ui.txt, requirements-dev.txt
@@ -422,6 +422,13 @@ Three sources, each computed differently (read in the code):
     - `check_ui_container.py`;
     - `check_page.py` locally, with `--api-down`, and inside the ui container;
     - pytest: 85 passed in 130 s, with the one starlette warning.
+- Batch B, reliability (Rak, 30 Nov 2026):
+  - the 16 expectations were written in the task file before any code existed, and the script prints them unchanged;
+  - "a lot" (R7) and "few" (R13) were given numbers before the first run;
+  - R13 imports `train.data.corrupt` unchanged; it uses numpy only; torch is imported only inside `WindowBatcher` (`train/data.py:193`), which only training uses;
+  - R11 is kept as DIFFERS: a held sample can move the chances by up to 0.161; no first-alarm time or warning changed, but the CAUTION state differed at 1 to 8 steps in 3 of the 20 placements;
+  - the R9 follow-up (a sign test on the front hips fails while walking) and the R11 step-by-step alarm comparison were added after the first run and say so;
+  - the client rules (no NaN; hold the last value for short gaps; hand over after 0.1 s; joint-order check at start-up) are in `serving/README.md`, Reliability. The hand-over rule is not tested on a robot.
 
 ## Open decisions (do not guess)
 

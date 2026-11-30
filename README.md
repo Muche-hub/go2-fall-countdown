@@ -240,7 +240,13 @@ the robot is doing.
   The web page shows it so a run can be inspected, not to call an operator.
 - **Wrong inputs.** The model expects 21 sensor values in a fixed order and fixed units. Joint angles sent as offsets,
   or gravity in m/s², produce a warning, and a rate other than 50 Hz is rejected. Joints in the wrong order cannot be
-  detected, so the robot integration has to get the order right.
+  detected while walking: with the front legs swapped left and right, no warning appears and 33 of 60 first-alarm times
+  change in our 30 test runs. So the order should be checked once at start-up, with the robot standing, where it is
+  easy to see ([serving/README.md](serving/README.md#reliability)).
+- **Missing sensor samples.** A missing sample sent as NaN is refused, which leaves the robot without a prediction for
+  2.08 s; in our 10 test falls that lost every IMMINENT warning. Holding the last value, as in training, lost no warning
+  for gaps up to 0.1 s, but from 0.5 s on warnings were lost, so longer gaps should be handed over to the operator. The
+  full record is `serving/reliability.txt` (see [serving/README.md](serving/README.md#reliability)).
 - **Human oversight.** An operator stays responsible for stopping the robot. Each alarm comes with its chance of a
   fall, so the operator can see how sure the model is.
 
@@ -413,7 +419,7 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 |---|---|---|
 | Data recording (Isaac Lab, MuJoCo), labels, survival model, training, baselines | ✔ | |
 | Statistics, sensor studies, MuJoCo sim-to-sim, reflex test, figures and tables | ✔ | |
-| Serving layer: API, web page, Docker, tests, model card, latency | | ✔ |
+| Serving layer: API, web page, Docker, tests, model card, latency, reliability record | | ✔ |
 | Independent review of the repository and README numbers | | ✔ |
 | Problem and intended use, what counts as success, real-world constraint, responsible use, recommendation, references (README) | | ✔ |
 | README and report | ✔ (research) | ✔ (serving) |

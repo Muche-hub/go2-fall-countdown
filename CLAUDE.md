@@ -1,6 +1,6 @@
 # CLAUDE.md: serving layer for the Go2 fall countdown predictor
 
-This file guides work on the `serving` branch of `Muche-hub/go2-fall-countdown`. The task: serve the lstm21 LSTM (Long Short-Term Memory) survival predictor through a Dockerized API (Application Programming Interface) and a small Streamlit page, measure latency, and write the serving README and model card. It ports the serving layer from `../first_version/go2-fall-prediction/` (branch `serving`). The research code in this repo produced the paper's results and stays untouched.
+Working notes and decision log for the serving layer of `Muche-hub/go2-fall-countdown`, written for and with an AI (artificial intelligence) coding assistant (Claude Code). The serving layer was built on the `serving` branch (merged in PR #1); the final README fixes follow the same rules, each described in a task file. The task: serve the lstm21 LSTM (Long Short-Term Memory) survival predictor through a Dockerized API (Application Programming Interface) and a small Streamlit page, measure latency, and write the serving README and model card. It ports the serving layer from `../first_version/go2-fall-prediction/` (branch `serving`). The research code in this repo produced the paper's results and stays untouched.
 
 Course: EECE 490/690 (Introduction to Machine Learning), AUB (American University of Beirut), Dr. Ammar Mohanna. Team: Rakan Bou Hatoum Hamadeh (Rak, owns this branch) and Muche Abere Workie (owns this repo, simulation, data, training and the locked test set). Rubric discussion Mon 30 Nov 2026; presentations Fri 4 Dec 2026.
 
@@ -11,15 +11,15 @@ Course: EECE 490/690 (Introduction to Machine Learning), AUB (American Universit
 - Write every abbreviation with its full name in brackets the first time it appears in an explanation.
 - Be concise. No filler.
 - README and other submitted text should read as written by a student: plain sentences, no marketing tone.
-- One commit per step on `serving`, plain commit messages, Rak's git identity. Never push, merge or open a pull request.
+- One commit per step on the working branch, plain commit messages, Rak's git identity. Never push, merge or open a pull request.
 - Ad hoc checks: write the Python into `.scratch/<name>.py` with the Write tool, then run `.venv/bin/python .scratch/<name>.py`. No heredocs, `python -`, multi-line `python -c`, or printf/echo redirection to write files. Use the Write and Edit tools for all file changes. `.scratch/` and `.venv/` are excluded in `.git/info/exclude`.
 
 ## Hard rules
 
-1. Do not modify the research code: `isaac/`, `train/`, `tools/`, `mujoco/`, `paper/`, `archive/`, the root `README.md` and `requirements.txt`. Read them freely. `.claude/` and `.git/` are Rak's. The serving section of the root README is pasted by Rak.
+1. Do not modify the research code: `isaac/`, `train/`, `tools/`, `mujoco/`, `paper/`, `archive/` and `requirements.txt`. Read them freely. `.claude/` and `.git/` are Rak's. In the root `README.md`, change only Rak's sections, and only as a task file says (from 30 Nov 2026; before that, Rak pasted the serving section himself).
 2. Verify before building. Every fact used in code (thresholds, input order, rates, units) has a source in this file. If the code or the data disagree with this file, stop and tell Rak; do not pick one silently.
 3. Never request, open or commit anything from the locked test set: Isaac seed 3001 or `data/locked*`. Reading result numbers in `paper/numbers/` and in the handoff's `metrics/` is fine. The only episodes on this branch are the 30 MuJoCo runs from the handoff.
-4. Do not add features beyond this file's scope. If something seems worth adding, propose it and wait.
+4. Do not add features beyond this file's scope or the current task file. If something seems worth adding, propose it and wait.
 5. Thresholds, HOLD and HYST come from the model file and are never request parameters.
 6. The model code is `mujoco/np_predictor.py` (`NumpyLSTM`). Import it; never copy, edit or reimplement it, including its alarm rule.
 

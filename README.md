@@ -389,6 +389,24 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
       The constraints we can report today are latency, false-alarm cost and sim-to-sim shift.
 - [ ] Paper
 
+## References
+
+1. Unitree Robotics. *Go2 User Manual* (2023). https://www.manualslib.com/manual/3351578/Unitree-Go2.html?page=2
+2. Unitree Robotics. *B1 User Manual*, "Self-protection after falling down". https://manualslib.com/manual/2912283/Unitree-B1.html?page=33
+3. NExT Lab, University of Melbourne. Robot Dog (Unitree Go2): advanced operations. https://ms-kb.msd.unimelb.edu.au/next-lab/robotics/robotic-dog/advanced-operations
+4. C. G. Atkeson et al. What happened at the DARPA Robotics Challenge finals. In *The DARPA Robotics Challenge Finals: Humanoid Robots to the Rescue*, Springer Tracts in Advanced Robotics 121, 2018.
+5. M. Tranzatto et al. Team CERBERUS wins the DARPA Subterranean Challenge: technical overview and lessons learned. arXiv:2207.04914, 2022.
+6. Unleashing infinite motion: scaling expressive quadrupedal motion via generative video priors. arXiv:2606.28237, 2026.
+7. H. Sun, J. Yang, Y. Jia, C. Zhang, X. Yu, C. Wang. Fall prediction, control, and recovery of quadruped robots. *ISA Transactions* 151:86–102, 2024. doi:10.1016/j.isatra.2024.05.039
+8. S. Kalyanakrishnan, A. Goswami. Predicting falls of a humanoid robot through machine learning. *AAAI* 2010. doi:10.1609/aaai.v24i2.18815
+9. S. Dey et al. PrePARE: predictive proprioception for agile failure event detection in robotic exploration of extreme terrains. *IROS* 2022. arXiv:2208.00322
+10. M. Green. "How long does it take to stop?" Methodological analysis of driver perception-brake times. *Transportation Human Factors* 2(3):195–216, 2000.
+11. EEMUA 191, ANSI/ISA-18.2 and IEC 62682 (alarm management), as summarised in "Alarm management by the numbers", *Chemical Engineering*. https://www.chemengonline.com/alarm-management-numbers/
+12. Unitree Robotics. unitree_rl_gym (Train, Play, Sim2Sim, Sim2Real). https://github.com/unitreerobotics/unitree_rl_gym
+13. X. Gu, Y.-J. Wang, J. Chen. Humanoid-Gym: reinforcement learning for humanoid robot with zero-shot sim2real transfer. arXiv:2404.05695, 2024.
+14. Boston Dynamics. *Spot User Guide*, release 2.0, safety section. https://www.generationrobots.com/media/spot-boston-dynamics/spot-user-guide-r2.0-va.pdf
+15. J. P. Bliss, R. D. Gilson, J. E. Deaton. Human probability matching behaviour in response to alarms of varying reliability. *Ergonomics* 38(11):2300–2312, 1995.
+
 ## Who did what
 
 | Part | Muche Abere Workie | Rakan Bou Hatoum Hamadeh |
@@ -397,7 +415,7 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 | Statistics, sensor studies, MuJoCo sim-to-sim, reflex test, figures and tables | ✔ | |
 | Serving layer: API, web page, Docker, tests, model card, latency | | ✔ |
 | Independent review of the repository and README numbers | | ✔ |
-| Problem and intended use, real-world constraint, responsible use (README) | | ✔ |
+| Problem and intended use, what counts as success, real-world constraint, responsible use, recommendation, references (README) | | ✔ |
 | README and report | ✔ (research) | ✔ (serving) |
 
 Each author answers questions about their own half and has read the other's.

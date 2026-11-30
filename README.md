@@ -195,7 +195,9 @@ What we measured instead:
   re-tuned. Ranking quality barely moves (AUROC at 1 s: 0.955 → 0.940 for lstm33), but the alarms degrade: IMMINENT
   warns 69 % of falls instead of 93 %, and the served model's CAUTION alarms 26.4 % of healthy runs instead of 12.0 %.
   Re-tuning the thresholds on about 100 healthy walks recovers much of the false-alarm rate, which gives a concrete
-  plan for the real robot (see Responsible use).
+  plan for the real robot (see Responsible use). Testing in a second simulator is the usual step before a real robot:
+  Unitree's own training pipeline goes Train, Play, Sim2Sim (MuJoCo), Sim2Real [12], and Humanoid-Gym checks policies
+  the same way, from Isaac Gym to MuJoCo [13]. It is still not the real robot.
 - **False-alarm cost.** The alarm results in the Highlights and Baselines tables are given with their cost: healthy runs
   alarmed, false alarms per healthy hour, and faulty robots that stayed up. In the reflex test the cost is counted in
   falls caused.
@@ -203,6 +205,15 @@ What we measured instead:
   the API in Docker takes a median of 7.5 – 7.8 ms and a p99 of 9 – 12 ms across runs, after limiting numpy to one
   thread (two 2,000-call runs in [`serving/latency.txt`](serving/latency.txt); the shorter probes are listed in the
   latency section of [`serving/README.md`](serving/README.md#latency)). It has not been timed on the Go2's own computer.
+- **Where the system stays useful.** From these trade-offs, it is useful:
+  - as a warning layer on a supervised Go2 at 50 Hz;
+  - with the model running on the robot (about 4 ms per step, measured on a laptop) or over a local network
+    (HTTP p99 9 – 12 ms on a laptop, inside the 20 ms step);
+  - with CAUTION wired to gentle actions only;
+  - on a new robot or floor only after the thresholds are re-tuned in shadow mode.
+
+  It is not enough on its own for heavy loads, where most falls are sinking falls, or anywhere the alarm would be the
+  only protection.
 
 ## Responsible use
 

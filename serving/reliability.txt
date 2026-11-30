@@ -1,6 +1,6 @@
 Reliability checks: expected vs observed (model deploy/lstm21_s0)
-Date: 2026-11-30 12:22
-Git commit: 2fa35c2
+Date: 2026-11-30 12:40
+Git commit: fd3bda3
 Model: models/lstm21.npz, md5 42624dbb076dc2318a160e8432cd000d (GET /model)
 Python 3.14.8, numpy 2.3.5
 How: scripts/checks/check_reliability.py, in-process (FastAPI TestClient on serving/api.py, no Docker).
@@ -141,6 +141,11 @@ R9  Front-left and front-right legs swapped (hip, thigh and calf)
              (-0.02 s); m02550 IMMINENT 6.40 s -> 5.86 s (-0.54 s); m02719 CAUTION 5.48 s -> 5.46 s (-0.02 s);
              m02719 IMMINENT none -> 6.20 s; m02748 CAUTION 4.44 s -> 4.82 s (+0.38 s); m02748 IMMINENT 5.54 s ->
              5.44 s (-0.10 s).
+  Note:      Follow-up, added 30 Nov 2026 after the first run: Rak checked whether the swap can be seen in the mean
+             FL_hip - FR_hip angle. Over every 100-step window of the 30 correct runs (falls up to the fall), the
+             front mean drops below 0 in 11 of 30 runs (lowest -0.229 rad); the rear mean (RL_hip - RR_hip) drops
+             below 0 in 0 runs (lowest +0.039 rad). So a sign test while walking would also warn on correct data. At
+             step 0 the hips equal the standing pose (+0.1, -0.1, +0.1, -0.1 rad) within 1e-6 in 30 of 30 runs.
   Result:    PASS
 
 R10  Live stream, one sample missing, and the client sends it as NaN
@@ -175,6 +180,13 @@ R11  Same position, but the client holds the last value instead (as in training:
   Observed:  20 of 20 placements answered 200.
              Largest change of the 1 s or 3 s chance: 0.16142 (m02125, chance_3s, sample 1.0 s before the fall).
              First-alarm times changed: 0.
+  Note:      Follow-up, added 30 Nov 2026 after the first run: the alarm states of the placements compared step by
+             step with the clean runs. CAUTION differed at 1 to 8 steps in 3 placements (m01998 2.0 s: 1 step;
+             m02226 1.0 s: 8 steps; m02719 1.0 s: 8 steps); IMMINENT differed in 0 placements. Warnings before the
+             fall changed: 0 of 40 (20 placements x 2 alarms). The largest chance change (m02125, sample 1.0 s
+             before the fall) is in the 3 s chance at step 302 (the held step is 301): 0.461 without the held
+             sample, 0.299 with it. The held sample hides a jump of 3.96 m/s^2 in acc_y, the largest change of the
+             21 values between step 300 and step 301.
   Result:    DIFFERS
 
 R12  Gaps of 5, 25 and 50 steps (0.1, 0.5 and 1.0 s) held, ending at the fall for falls and in the middle of the run
@@ -272,4 +284,4 @@ R16  Repeated use over HTTP
 
 ====================================================================================================================
 Results: PASS 11, DIFFERS 1, MEASURED 1, CITED 3
-Run time: 65 s
+Run time: 69 s

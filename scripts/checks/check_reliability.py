@@ -52,6 +52,7 @@ FRONT_LEGS_SWAPPED = [1, 0, 2, 3, 5, 4, 6, 7, 9, 8, 10, 11]
 SPAN = serving.api.MAX_WINDOW_STEPS  # 104: a window request holds the last 104 steps
 FIRST = serving.api.MODEL.win - 1    # 99: the first step with a prediction
 LEVELS = ("caution", "imminent")
+UNITS = {"gyro": "rad/s", "acc": "m/s^2", "proj_grav": "(unit vector)", "joint_pos": "rad"}  # GET /model, units
 NO_FLAGS = {"caution_on": False, "imminent_on": False}
 
 # The table of .claude/batchB_reliability_task.md (30 Nov 2026), copied exactly: (scenario, expected).
@@ -327,7 +328,32 @@ def r9_legs_swapped(client, runs, clean):
     return {"input": "the 30 runs with the front-left and front-right hip, thigh and calf columns of joint_pos "
                      "swapped, POST /predict/run",
             "observed": [f"{silent} of {len(runs)} runs answered 200 with no warning."] + lines,
+            "note": r9_follow_up(runs),
             "result": "PASS" if silent == len(runs) else "DIFFERS"}
+
+
+def window_means(d):
+    """Mean of d over every window of 100 steps (one value per window, from the window ending at step 99 on)."""
+    w = data.WINDOW_STEPS
+    c = np.cumsum(np.r_[0.0, d])
+    return (c[w:] - c[:-w]) / w
+
+
+def r9_follow_up(runs):
+    """Rak's check after the first run: could a sign test on the hip angles find a front-leg swap?"""
+    front, rear, standing = [], [], 0
+    for run in runs:
+        hips = run["x"][:, JOINTS][:, :4].astype(float)  # FL, FR, RL, RR hip, as sent (falls up to the fall)
+        front.append(window_means(hips[:, 0] - hips[:, 1]).min())
+        rear.append(window_means(hips[:, 2] - hips[:, 3]).min())
+        standing += bool(np.allclose(hips[0], STANDING[:4], atol=1e-6, rtol=0))
+    return ("Follow-up, added 30 Nov 2026 after the first run: Rak checked whether the swap can be seen in the mean "
+            f"FL_hip - FR_hip angle. Over every {data.WINDOW_STEPS}-step window of the {len(runs)} correct runs "
+            f"(falls up to the fall), the front mean drops below 0 in {sum(m < 0 for m in front)} of {len(runs)} "
+            f"runs (lowest {min(front):+.3f} rad); the rear mean (RL_hip - RR_hip) drops below 0 in "
+            f"{sum(m < 0 for m in rear)} runs (lowest {min(rear):+.3f} rad). So a sign test while walking would also "
+            "warn on correct data. At step 0 the hips equal the standing pose (+0.1, -0.1, +0.1, -0.1 rad) within "
+            f"1e-6 in {standing} of {len(runs)} runs.")
 
 
 def placements(runs):
@@ -374,6 +400,9 @@ def r10_nan_blackout(runs, clean):
 def r11_held_sample(client, runs, clean):
     places = placements(runs)
     answered, largest, where, shifts = 0, 0.0, "", []
+    biggest = None  # (run, s, seconds, key, answer) of the largest chance change, for the follow-up note
+    state_diffs = {level: [] for level in LEVELS}  # (run name, seconds, steps with a different alarm state)
+    warnings_changed = 0
     for run, s, seconds in places:
         x = run["x"].copy()
         x[s] = x[s - 1]
@@ -385,17 +414,57 @@ def r11_held_sample(client, runs, clean):
             change = largest_change(clean[run["name"]], answer, key)
             if change > largest:
                 largest, where = change, f"{run['name']}, {key}, sample {seconds:.1f} s before the fall"
+                biggest = (run, s, seconds, key, answer)
         for level in LEVELS:
             before, after = first_time(clean[run["name"]], level), first_time(answer, level)
             if moved(before, after):
                 shifts.append(shift_text(run["name"], level, before, after))
+            clean_on, held_on = clean[run["name"]]["steps"][f"{level}_on"], answer["steps"][f"{level}_on"]
+            n_diff = sum(a != b for a, b in zip(clean_on, held_on))
+            if n_diff:
+                state_diffs[level].append((run["name"], seconds, n_diff))
+            if warning_before_fall(clean[run["name"]], level, run["fall"]) != \
+                    warning_before_fall(answer, level, run["fall"]):
+                warnings_changed += 1
     ok = answered == len(places) and largest < 0.01 and not shifts
     observed = [f"{answered} of {len(places)} placements answered 200.",
                 f"Largest change of the 1 s or 3 s chance: {largest:.5f} ({where}).",
                 f"First-alarm times changed: {len(shifts)}" + (": " + "; ".join(shifts) + "." if shifts else ".")]
     return {"input": "the same 20 placements; the client sends the sample before instead (all 21 values held), "
                      "POST /predict/run",
-            "observed": observed, "result": "PASS" if ok else "DIFFERS"}
+            "observed": observed,
+            "note": r11_follow_up(answered, state_diffs, warnings_changed, biggest, clean),
+            "result": "PASS" if ok else "DIFFERS"}
+
+
+def r11_follow_up(n_places, state_diffs, warnings_changed, biggest, clean):
+    """Rak's check after the first run: the alarm states step by step, and what is behind the largest change."""
+    parts = []
+    for level in LEVELS:
+        diffs = state_diffs[level]
+        if not diffs:
+            parts.append(f"{level.upper()} differed in 0 placements")
+            continue
+        counts = [n for _, _, n in diffs]
+        span = f"{min(counts)}" if min(counts) == max(counts) else f"{min(counts)} to {max(counts)}"
+        each = "; ".join(f"{name} {seconds:.1f} s: {n} step{'s' if n > 1 else ''}" for name, seconds, n in diffs)
+        parts.append(f"{level.upper()} differed at {span} steps in {len(diffs)} placements ({each})")
+    text = ("Follow-up, added 30 Nov 2026 after the first run: the alarm states of the placements compared step by "
+            "step with the clean runs. " + "; ".join(parts) + f". Warnings before the fall changed: "
+            f"{warnings_changed} of {2 * n_places} ({n_places} placements x 2 alarms).")
+    if biggest is None:
+        return text
+    run, s, seconds, key, answer = biggest
+    c, h = chance_array(clean[run["name"]], key), chance_array(answer, key)
+    k = int(np.nanargmax(np.abs(h - c)))
+    jump = np.abs(run["x"][s].astype(float) - run["x"][s - 1])  # what the held sample hides
+    j = int(np.argmax(jump))
+    signal = data.SIGNALS[j]
+    unit = next(u for prefix, u in UNITS.items() if signal.startswith(prefix))
+    return (text + f" The largest chance change ({run['name']}, sample {seconds:.1f} s before the fall) is in the "
+            f"{'3 s' if key == 'chance_3s' else '1 s'} chance at step {k} (the held step is {s}): {c[k]:.3f} "
+            f"without the held sample, {h[k]:.3f} with it. The held sample hides a jump of {jump[j]:.2f} {unit} in "
+            f"{signal}, the largest change of the 21 values between step {s - 1} and step {s}.")
 
 
 def r12_gaps(client, runs, clean):

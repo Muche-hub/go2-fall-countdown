@@ -244,6 +244,31 @@ the robot is doing.
 - **Human oversight.** An operator stays responsible for stopping the robot. Each alarm comes with its chance of a
   fall, so the operator can see how sure the model is.
 
+## Recommendation
+
+- **Use it** as a warning layer on a Go2 that is already supervised, at 50 Hz, after re-tuning the two thresholds in
+  shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action such as
+  stopping or slowing down, and keep stronger reactions for IMMINENT.
+- **Keep the current practice** (the operator's judgement and recovery after a fall) for heavy loads, where most falls
+  are sinking falls and IMMINENT warns only 36.5 % of them, and on a new robot or floor until the re-tuning is done.
+- **Withdraw the recommendation** if, after re-tuning on the real robot, IMMINENT alarms more than 2 % of healthy walks,
+  or if the reaction wired to the alarms causes as many falls as it prevents. These are the conditions in
+  [What counts as success](#what-counts-as-success).
+
+**How we got to "gentle actions only".** The first version of the reflex test (commit 63d2b25) tried two reactions at
+CAUTION:
+- **Bracing** (a wide, slightly crouched stance) prevented 62 falls but made 72 robots fall that would have stayed up.
+- **Stopping** was much safer (5.9 % of those robots fell) but prevented fewer falls (13.6 %).
+
+As a follow-up (commit 6b248a4) we combined them: stop at CAUTION, and brace only if IMMINENT also turns on. On the same
+600 paired episodes, the combined reflex:
+- prevented 53 falls and caused 21 (p < 0.001 against no reflex);
+- prevented more falls than stopping alone: 23 episodes were saved only by the combined reflex and 8 only by stopping
+  (p = 0.011).
+
+This is why the recommendation keeps CAUTION for gentle actions. Sources:
+`paper/numbers/reflex/reflex_lstm21_summary.txt` and `reflex_lstm21_mcnemar.txt`.
+
 ## Serving: API and web page
 
 A small serving layer makes lstm21, the 21-input model (no joint velocities), usable from other

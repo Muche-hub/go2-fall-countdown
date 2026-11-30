@@ -220,6 +220,10 @@ What we measured instead:
 The predictor is a warning layer for a robot that is already supervised, not a safety system on its own. Everything
 below comes from simulation.
 
+A fall can damage the robot and its surroundings and injure operators and bystanders, as Boston Dynamics warns for its
+own quadruped [14]. These are the people a missed fall affects; a false alarm mostly affects the operator and the work
+the robot is doing.
+
 - **Distribution shift.** The model was trained in Isaac Lab only. In a simulator it never saw (MuJoCo), the served
   model's CAUTION alarm goes off in 26.4 % of healthy runs instead of 12.0 %, and IMMINENT warns 68.1 % of falls
   instead of 91.3 %. A real Go2 will differ more than MuJoCo does. Before trusting the alarms on a new robot or floor,
@@ -231,7 +235,9 @@ below comes from simulation.
 - **False alarms and what they trigger.** CAUTION alarms 12.0 % of healthy runs (29.4 false alarms per healthy hour).
   In the closed-loop test, a reflex triggered by the alarms prevents 53 falls but causes 21 in robots that would have
   stayed up, and bracing at every CAUTION causes more falls (72) than it prevents (62). So CAUTION should trigger
-  gentle actions such as slowing down, not aggressive ones.
+  gentle actions such as slowing down, not aggressive ones. Many false alarms also teach people to respond slower or to
+  ignore alarms (the "cry-wolf" effect [15]), so CAUTION should not be used as an alarm that a person has to respond to.
+  The web page shows it so a run can be inspected, not to call an operator.
 - **Wrong inputs.** The model expects 21 sensor values in a fixed order and fixed units. Joint angles sent as offsets,
   or gravity in m/s², produce a warning, and a rate other than 50 Hz is rejected. Joints in the wrong order cannot be
   detected, so the robot integration has to get the order right.

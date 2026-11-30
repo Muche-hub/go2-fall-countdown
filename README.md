@@ -23,19 +23,38 @@ to recover, and if it cannot, the robot goes down. Falls damage motors and legs,
 people should not fall without warning. Our goal is to warn *before* balance is lost, early enough for the robot or its
 operator to do something about it.
 
-- **Who would use it.** Teams running a Go2 or a similar quadruped on slippery, rough or unfamiliar ground, and the
-  robot's own control stack. The predictor sits on top of any walking controller: it only reads the robot's sensors and
-  changes nothing in the controller.
+**How it is handled today.** The operator judges the risk by eye: the Go2 manual tells users to slow the robot down on
+slippery ground so it does not slip and fall [1]. After a fall, the controller only protects the robot: Unitree's manual
+for its larger B1 robot says the controller switches into a self-protection state [2], and the operator then makes the
+robot stand up from the remote. A university lab that runs a Go2 notes that its automatic recovery does not always work
+[3]. At the DARPA (Defense Advanced Research Projects Agency) Robotics Challenge most humanoid robots fell, and none of
+the two-legged ones that fell got back up on their own [4]. How often a Go2 falls in normal use is not well documented.
+A mature controller can go a whole competition without falling (four ANYmal robots in the DARPA Subterranean Challenge
+final [5]), and in a 2026 study that ran 392 motions five times each on a real Go2 on a flat floor, 3.3 % of the trials
+ended in a fall or a manual rescue [6]. Published work treats falls as unavoidable under unknown disturbances [7];
+disturbances and faults are what our simulated episodes contain.
+
+- **Who would use it.** The robot's own control stack, which acts on the alarms, and the team running a Go2 or a similar
+  quadruped on slippery, rough or unfamiliar ground, which supervises it. CAUTION goes off too often for a person to keep
+  responding to, and IMMINENT comes too late for a person to react, so the alarms are meant for the robot (see
+  [What counts as success](#what-counts-as-success)). The predictor sits on top of any walking controller: it only reads
+  the robot's sensors and changes nothing in the controller.
 - **Why not a simple rule.** A tilt-angle rule is the obvious alternative, and we test it as a baseline. It warns of
   most falls, but late: at the CAUTION level it warns 46.8 % of falls at least 1 s ahead, against 66.2 % for the LSTM,
   and its IMMINENT warnings come a median of 0.10 s before the fall, against 0.40 s. Looking at how the motion develops
-  over the last 2 s, not only at the current tilt, is what gives the extra time.
-- **A possible use (not implemented).** Dr. Hussein Hussein (Department of Mechanical Engineering, AUB) suggested using
-  the alarm to switch the robot's walking policy: when the chance of a fall passes the CAUTION threshold, the robot
-  switches to a safer, more conservative policy, and goes back to the normal one once the risk drops. CAUTION already
-  behaves this way, since it only switches off when the chance falls below 70 % of its threshold, so the robot would
-  not flip between policies. In the Isaac test a healthy robot spends 0.35 % of its time with CAUTION on, which
-  suggests such a switch would rarely slow down a healthy robot. We have not trained a safer policy or tested the switch.
+  over the last 2 s, not only at the current tilt, is what gives the extra time. This matches earlier work on a humanoid
+  robot, where learned fall predictors gave both fewer false alarms and more warning time than hand-written rules [8].
+- **A possible use: switching to a safer policy.** Dr. Hussein Hussein (Department of Mechanical Engineering, AUB)
+  suggested using the alarm to switch the robot's walking policy: when the chance of a fall passes the CAUTION threshold,
+  the robot switches to a safer, more conservative policy, and goes back to the normal one once the risk drops. A
+  similar idea has been published: predicting slips from the robot's own sensors and switching to a more careful gait
+  [9]. CAUTION already suits this, since it only switches off when the chance falls below 70 % of its threshold, so the
+  robot would not flip between policies, and in the Isaac test a healthy robot spends 0.35 % of its time with CAUTION
+  on. We have not trained a safer policy. A simple form of the switch was tested in MuJoCo (the reflex test): when
+  CAUTION turns on, the robot stands still, keeps standing while the alarm is on, and walks again 1 s after it switches
+  off. This prevented 13.6 % of falls (95 % CI (confidence interval) 10.1 – 18.1 %) and made 5.9 % of the robots that
+  would have stayed up fall. Even a perfect warning 1 s ahead only prevented 30.5 % with this simple behaviour, so a
+  trained safer policy is the natural next step.
 
 ## Which model is which
 

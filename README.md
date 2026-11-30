@@ -56,6 +56,32 @@ disturbances and faults are what our simulated episodes contain.
   would have stayed up fall. Even a perfect warning 1 s ahead only prevented 30.5 % with this simple behaviour, so a
   trained safer policy is the natural next step.
 
+## What counts as success
+
+The predictor is worth using if a reaction triggered by its alarms prevents clearly more falls than it causes, and if
+it rarely alarms a robot that would have stayed up. The table turns this into conditions that can be checked in the
+result files.
+
+| Condition | Why it matters | Served model, Isaac locked test | Served model, MuJoCo |
+|---|---|---|---|
+| IMMINENT alarms at most 2 % of healthy runs | a reflex on a healthy robot costs a stop, or even a fall | 0.0 % (met) | 0.0 % (met) |
+| IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met) | 23.1 % (not met) |
+| CAUTION warns more than half of the falls at least 0.5 s ahead | in the reflex test, bracing with a perfect warning 0.5 s ahead prevents about as many falls as 1 s ahead (28.3 % and 26.9 %), so 0.5 s is enough for that reaction | 90.8 % (met) | not computed with the served rule |
+| An alarm-triggered reflex prevents more falls than it causes | this is the outcome a user cares about | not run | 53 prevented, 21 caused, p < 0.001 (met) |
+
+The first two rows are the IMMINENT budget written into the code before the locked test was opened (`IMM_HEALTHY_MAX`
+and `IMM_SURV_MAX` in `train/evaluate.py` at tag `final-val`). The last two were written down at the end of the
+project from the reflex test, so they are checks, not targets fixed in advance. Sources:
+- Isaac: the model card in [`serving/README.md`](serving/README.md);
+- MuJoCo: `paper/numbers/mujoco/mujoco_zero_shot.json` (index 0);
+- reflex test: `paper/numbers/reflex/`.
+
+**Who acts on the alarm.** A person needs about 0.7 s to react to a signal they expect and about 1.5 s to a surprise
+[10], longer than IMMINENT's median warning of 0.38 s. Process-plant alarm guidelines treat about 12 alarms per hour as
+the most an operator can handle over time [11], and CAUTION gives 29.4 false alarms per healthy hour. So both alarms
+are meant for the robot's control stack; the operator supervises and decides which reactions are wired to them. The
+two guidelines come from driving and process plants, not robots, so we use them only as rough limits.
+
 ## Which model is which
 
 | Name | Inputs | Seeds | Used for |

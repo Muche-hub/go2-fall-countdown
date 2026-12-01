@@ -25,8 +25,8 @@ All runs were trained by the authors on one laptop GPU.
 - Evaluations, the matched false-alarm job and video rendering were not timed, so they are not counted here.
 
 ## Estimated: human time (not logged)
-- Muche: about 80 hours (own estimate).
-- Rakan: about 40 hours (his own estimate, covers both repositories).
+- Muche: about 100-120 hours (estimate).
+- Rakan: about 70-80 hours (estimate, covers both repositories).
 - These cover reading, coding, debugging, running and checking experiments, and writing. They were not measured, and they are not added to the GPU hours above.
 
 ## Limits

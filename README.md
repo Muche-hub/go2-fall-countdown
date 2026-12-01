@@ -44,17 +44,19 @@ disturbances and faults are what our simulated episodes contain.
   and its IMMINENT warnings come a median of 0.10 s before the fall, against 0.40 s. Looking at how the motion develops
   over the last 2 s, not only at the current tilt, is what gives the extra time. This matches earlier work on a humanoid
   robot, where learned fall predictors gave both fewer false alarms and more warning time than hand-written rules [8].
-- **A possible use: switching to a safer policy.** Dr. Hussein Hussein (Department of Mechanical Engineering, AUB)
-  suggested using the alarm to switch the robot's walking policy: when the chance of a fall passes the CAUTION threshold,
-  the robot switches to a safer, more conservative policy, and goes back to the normal one once the risk drops. A
-  similar idea has been published: predicting slips from the robot's own sensors and switching to a more careful gait
-  [9]. CAUTION already suits this, since it only switches off when the chance falls below 70 % of its threshold, so the
-  robot would not flip between policies, and in the Isaac test a healthy robot spends 0.35 % of its time with CAUTION
-  on. We have not trained a safer policy. A simple form of the switch was tested in MuJoCo (the reflex test): when
-  CAUTION turns on, the robot stands still, keeps standing while the alarm is on, and walks again 1 s after it switches
-  off. This prevented 13.6 % of falls (95 % CI (confidence interval) 10.1 – 18.1 %) and made 5.9 % of the robots that
-  would have stayed up fall. Even a perfect warning 1 s ahead only prevented 30.5 % with this simple behaviour, so a
-  trained safer policy is the natural next step.
+- **Switching to a safer policy, tested.** Dr. Hussein Hussein (Department of Mechanical Engineering, AUB) suggested
+  using the alarm to switch the robot's walking policy: when the chance of a fall passes the CAUTION threshold, the
+  robot switches to a safer, more conservative policy, and goes back to the normal one once the risk drops. A similar
+  idea has been published: predicting slips from the robot's own sensors and switching to a more careful gait [9]. We
+  built and tested it in MuJoCo ([docs/policy_switch/README.md](docs/policy_switch/README.md)): at CAUTION a safe
+  policy, fine-tuned in Isaac Lab (`isaac/safe_policy/`), takes over and the robot stands still, and at IMMINENT it
+  also crouches. In the main test, planned before it was run (300 new runs, 138 falls), keeping the safe policy on
+  prevented 46.4 % of the falls (95 % CI (confidence interval) 38.3 – 54.7 %) and made 6.8 % of the robots that would
+  have stayed up fall: 64 falls prevented against 11 caused. The hand-made stop-and-brace reflex prevented 15.2 %. With
+  a temporary motor delay instead of a lasting fault, the version that walks again 3 s after the alarm ends prevented
+  90.6 % of the falls, and no healthy robot fell. The cost: 28.6 % of healthy robots got a CAUTION alarm and stood
+  still for the rest of the run. Standing still, the robot cannot tell when a fault is over, so walking again on its
+  own is still an open problem.
 
 ## What counts as success
 

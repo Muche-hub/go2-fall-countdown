@@ -16,6 +16,10 @@ The "countdown" (a time to fall) is a rough extra: it exists only when the 3 s c
 reliably only in the last ≈ 0.5 s before a fall. Everything is **simulation only** (Isaac Lab, MuJoCo); there is no
 real-robot data yet.
 
+## Demo videos
+
+**Demo videos (simulation only):** 24 side-by-side videos, no system vs ours, are in the [demo-videos-v1 release](https://github.com/Muche-hub/go2-fall-countdown/releases/tag/demo-videos-v1).
+
 ## The problem and who it is for
 
 A legged robot like the Go2 usually reacts to a fall only once balance is already lost: the walking controller tries

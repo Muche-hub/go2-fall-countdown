@@ -246,6 +246,9 @@ the robot is doing.
   gentle actions such as slowing down, not aggressive ones. Many false alarms also teach people to respond slower or to
   ignore alarms (the "cry-wolf" effect [15]), so CAUTION should not be used as an alarm that a person has to respond to.
   The web page shows it so a run can be inspected, not to call an operator.
+  With the safe-policy switch, a false alarm stops the robot: in the main test 28.6 % of healthy robots stood still
+  for the rest of the run. Letting the robot walk again 3 s after the alarm ended prevented only 20.3 % of the falls
+  instead of 46.4 % (exploratory), because many faults were still there.
 - **Wrong inputs.** The model expects 21 sensor values in a fixed order and fixed units. Joint angles sent as offsets,
   or gravity in m/s², produce a warning, and a rate other than 50 Hz is rejected. Joints in the wrong order cannot be
   detected while walking: with the front legs swapped left and right, no warning appears and 33 of 60 first-alarm times

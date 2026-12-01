@@ -38,6 +38,7 @@ SOURCES = {
     "map": dict(rows="map_lstm21_seed9409_n1140_30s_rows.csv", seed=9409, n=1140, ep_s=30.0, cells=None),
     "map2": dict(rows="map2_lstm21_seed9411_n1290_rows.csv", seed=9411, n=1290, ep_s=30.0, cells=None),
 }
+HOLD_S = 2.5                    # seconds the last picture stays on screen
 CAPTION = {"text": ""}          # optional line in the footer (story videos: fault size and region)
 PANEL_W, PANEL_H, HEAD, TL_H, FOOT = 960, 640, 110, 250, 50      # header, 3D view, alarm timeline, footer
 COLORS = {"walk": (46, 139, 87), "caution": (224, 155, 45), "imminent": (209, 73, 91), "back": (59, 130, 246),
@@ -118,6 +119,19 @@ def pick_story(rows, design, best, fault, terrain=""):
                 out.append((e, reg, key[0], key[1]))
                 break
     return out
+
+
+def has_sequence(act):
+    """True if the design's action series shows, in this order: safe policy (1), back to walking (3), crouch (2).
+    This is the 'stops, walks again, then crouches' story in ONE episode."""
+    want = [1, 3, 2]
+    i = 0
+    for a_ in act:
+        if int(a_) == want[i]:
+            i += 1
+            if i == len(want):
+                return True
+    return False
 
 
 def title_frame(lines, W, H):
@@ -430,7 +444,10 @@ def make_video(R, S, SC, item, design_cond, label, out, fps=25, look="real"):
         Rt = {"line": line1, "col": col1, "pill": pill1,
               "banner": ((f"FELL at {fall1 * R.g.DT:.1f} s", "fell") if fall1 is not None and k >= fall1 else
                          ("NO FALL", "ok") if fall0 is not None and k >= fall0 and fall1 is None else None)}
-        ff.stdin.write(compose(left, right, L, Rt, k * R.g.DT, fonts, ser, k, n, thr).tobytes())
+        last = compose(left, right, L, Rt, k * R.g.DT, fonts, ser, k, n, thr).tobytes()
+        ff.stdin.write(last)
+    for _ in range(int(HOLD_S * fps)):                 # hold the last picture so a short episode (early fall) is readable
+        ff.stdin.write(last)
     ff.stdin.close()
     ff.wait()
     return r0, r1
@@ -449,6 +466,12 @@ def build_parser():
     ap.add_argument("--design", default="", help="condition name for the right half (default: the primary design)")
     ap.add_argument("--story", default="", help="map2 only: one fault (push, payload, delay, weak_motor): one example per region "
                                                  "(robot copes / preventable / not preventable) joined into one video with title cards")
+    ap.add_argument("--sequence", action="store_true",
+                    help="map2 only: find ONE episode per fault where our robot stops, walks again, then crouches "
+                         "(first match in episode order among those that fell without the system)")
+    ap.add_argument("--tour", action="store_true",
+                    help="map2 only: run --story for every fault and every terrain (long; clips are reused)")
+    ap.add_argument("--scan", type=int, default=80, help="--sequence: how many candidate episodes to try per fault")
     ap.add_argument("--fps", type=int, default=25)
     ap.add_argument("--look", default="real", help="real (textured) or plain")
     return ap
@@ -464,6 +487,10 @@ def main(argv=None):
     if design not in conds:
         raise SystemExit(f"unknown design {design!r}; choose one of: {list(conds)}")
     rows_path = os.path.join(RES, SOURCES[a.source]["rows"])
+    if a.tour:
+        return tour(a, R, S, SC, plan, conds, design, rows_path)
+    if a.sequence:
+        return sequence(a, R, S, SC, plan, conds, design, rows_path)
     if a.story:
         return story(a, R, S, SC, plan, conds, design, rows_path)
     if a.episodes:
@@ -544,6 +571,62 @@ def story(a, R, S, SC, plan, conds, design, rows_path):
     out = os.path.join(outd, f"story_{tag}.mp4")
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True)
     print(f"done: {out}")
+
+
+def tour(a, R, S, SC, plan, conds, design, rows_path):
+    """every fault x every terrain: one story video each (grey / green / red examples that exist there)."""
+    import copy
+    rows = list(csv.DictReader(open(rows_path)))
+    terrains = sorted({r["terrain"] for r in rows if r["cond"] == "none"})
+    faults = sorted({r["sc_fault"] for r in rows if r["cond"] == "none" and r.get("sc_fault")})
+    done, skipped = [], []
+    for f in faults:
+        for t in terrains:
+            b = copy.copy(a)
+            b.story, b.terrain, b.tour = f, t, False
+            try:
+                story(b, R, S, SC, plan, conds, design, rows_path)
+                done.append(f"{f}/{t}")
+            except SystemExit as e:
+                skipped.append(f"{f}/{t}: {e}")
+    print(f"tour finished: {len(done)} videos; skipped {len(skipped)}")
+    for x in skipped:
+        print("   skipped", x)
+
+
+def sequence(a, R, S, SC, plan, conds, design, rows_path):
+    """one episode per fault in which OUR robot shows stop -> walk again -> crouch while the robot without the
+    system falls.  Fixed rule: candidates = episodes that fell without the system, in episode order; the first one
+    (of the first --scan) whose action series contains stand(1) -> back(3) -> crouch(2)."""
+    rows = list(csv.DictReader(open(rows_path)))
+    none = {int(r["episode"]): r for r in rows if r["cond"] == "none"}
+    faults = [a.fault] if a.fault else sorted({r["sc_fault"] for r in none.values() if r.get("sc_fault")})
+    outd = os.path.join(ROOT, "demo", "design")
+    os.makedirs(outd, exist_ok=True)
+    rowmap = {(int(r["episode"]), r["cond"]): r for r in rows}
+    for f in faults:
+        cands = [e for e in sorted(none) if none[e].get("sc_fault") == f and int(float(none[e]["fell"])) == 1
+                 and (not a.terrain or none[e]["terrain"] == a.terrain)][: a.scan]
+        hit = None
+        for e in cands:
+            res, log, st, _ = run_logged(R, S, SC, plan[e], conds[design])
+            fall = int(round(float(res["fall_time"]) / R.g.DT)) if res.get("fell") else None
+            if has_sequence(series(log, st, fall, True)["act"]):
+                hit = e
+                break
+        if hit is None:
+            print(f"{f}: no episode with stop -> walk again -> crouch among the first {len(cands)} candidates")
+            continue
+        item = plan[hit]
+        out = os.path.join(outd, f"sequence_{f}_ep{hit:04d}_{item[1]}.mp4")
+        CAPTION["text"] = f"{f}: ours stops, walks again, then crouches  |  {item[1]}"
+        print(f"{f}: episode {hit} ({item[1]}) -> {out}", flush=True)
+        r0, r1 = make_video(R, S, SC, item, conds[design], "sequence", out, a.fps, a.look)
+        CAPTION["text"] = ""
+        for who, r, cn in (("no system", r0, "none"), ("ours", r1, design)):
+            ref = rowmap.get((hit, cn))
+            same = ref is None or int(float(ref["fell"])) == int(r["fell"])
+            print(f"   {who:9s} fell={r['fell']}  {r.get('reason', '')}" + ("" if same else "   WARNING: differs from the rows file"))
 
 
 def _card(path, lines, W, H, fps, seconds=3.0):

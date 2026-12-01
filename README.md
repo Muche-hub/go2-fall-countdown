@@ -303,7 +303,7 @@ go2-fall-countdown/
 ├── mujoco/                  4. second simulator: zero-shot test, demos, warning time, speed, reflex, figures 15-18
 │   └── dev/                    diagnostics used while porting to MuJoCo
 ├── paper/                   everything the paper uses
-│   ├── figures/                v2/ current figures and LaTeX table; v1/ first figure set
+│   ├── figures/                v2/ current figures and LaTeX table; the first set (v1) is in archive/paper_figures_v1/
 │   └── numbers/                result summaries: isaac/ mujoco/ studies/ reflex/
 ├── archive/old_project/     reference copies from the earlier fall-prediction project
 ├── serving/                 5. API (FastAPI), model card, latency

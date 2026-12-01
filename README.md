@@ -211,11 +211,13 @@ What we measured instead:
   the API in Docker takes a median of 7.5 – 7.8 ms and a p99 of 9 – 12 ms across runs, after limiting numpy to one
   thread (two 2,000-call runs in [`serving/latency.txt`](serving/latency.txt); the shorter probes are listed in the
   latency section of [`serving/README.md`](serving/README.md#latency)). It has not been timed on the Go2's own computer.
+  In the policy-switch study, delaying the switch by 100 ms barely changed the falls prevented (52 % to 51 %), while
+  500 ms lowered it to 43 % (exploratory; `docs/policy_switch/HANDOFF.md`), so the 20 ms step leaves a wide margin.
 - **Where the system stays useful.** From these trade-offs, it is useful:
   - as a warning layer on a supervised Go2 at 50 Hz;
   - with the model running on the robot (about 4 ms per step, measured on a laptop) or over a local network
     (HTTP p99 9 – 12 ms on a laptop, inside the 20 ms step);
-  - with CAUTION wired to gentle actions only;
+  - with CAUTION wired to a gentle action, such as the safe policy, switched within about 100 ms;
   - on a new robot or floor only after the thresholds are re-tuned in shadow mode.
 
   It is not enough on its own for heavy loads, where most falls are sinking falls, or anywhere the alarm would be the

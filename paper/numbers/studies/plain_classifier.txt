@@ -1,0 +1,89 @@
+SURVIVAL HEAD vs PLAIN YES/NO CLASSIFIER (post hoc; locked test; seeds [0, 1, 2, 3, 4]; mean +- seed SD)
+2816 test episodes, every 5th step, 200 bootstrap resamples of episodes
+Intervals: bootstrap over test episodes, mean over seeds in every resample (like stats.py). 'S - this' = survival head minus this model, paired on the same resamples.
+
+AUROC 0.5 s
+  Survival head (main LSTM)      0.9868 +- 0.0007  [0.9850, 0.9884]
+  Plain yes/no classifier        0.9858 +- 0.0002  [0.9840, 0.9875]   S - this: +0.0010 [+0.0002, +0.0017]  p=0.020
+  Plain + running max            0.9858 +- 0.0002  [0.9840, 0.9875]   S - this: +0.0010 [+0.0002, +0.0018]  p=0.020
+
+AP 0.5 s
+  Survival head (main LSTM)      0.7072 +- 0.0034  [0.6865, 0.7228]
+  Plain yes/no classifier        0.6801 +- 0.0087  [0.6595, 0.6984]   S - this: +0.0270 [+0.0206, +0.0352]  p=0.000
+  Plain + running max            0.6802 +- 0.0087  [0.6595, 0.6984]   S - this: +0.0270 [+0.0206, +0.0352]  p=0.000
+
+AUROC 1 s
+  Survival head (main LSTM)      0.9552 +- 0.0013  [0.9516, 0.9592]
+  Plain yes/no classifier        0.9532 +- 0.0010  [0.9495, 0.9568]   S - this: +0.0020 [+0.0009, +0.0033]  p=0.000
+  Plain + running max            0.9533 +- 0.0009  [0.9496, 0.9569]   S - this: +0.0019 [+0.0008, +0.0032]  p=0.000
+
+AP 1 s
+  Survival head (main LSTM)      0.6202 +- 0.0026  [0.6006, 0.6385]
+  Plain yes/no classifier        0.6137 +- 0.0063  [0.5922, 0.6312]   S - this: +0.0065 [+0.0003, +0.0135]  p=0.030
+  Plain + running max            0.6138 +- 0.0064  [0.5923, 0.6312]   S - this: +0.0064 [+0.0002, +0.0134]  p=0.030
+
+AUROC 2 s
+  Survival head (main LSTM)      0.9004 +- 0.0022  [0.8951, 0.9061]
+  Plain yes/no classifier        0.8930 +- 0.0016  [0.8876, 0.8986]   S - this: +0.0074 [+0.0048, +0.0097]  p=0.000
+  Plain + running max            0.8931 +- 0.0016  [0.8876, 0.8986]   S - this: +0.0073 [+0.0047, +0.0097]  p=0.000
+
+AP 2 s
+  Survival head (main LSTM)      0.5531 +- 0.0031  [0.5350, 0.5703]
+  Plain yes/no classifier        0.5509 +- 0.0059  [0.5305, 0.5687]   S - this: +0.0023 [-0.0022, +0.0076]  p=0.400
+  Plain + running max            0.5511 +- 0.0059  [0.5307, 0.5688]   S - this: +0.0021 [-0.0023, +0.0073]  p=0.420
+
+AUROC 3 s
+  Survival head (main LSTM)      0.8612 +- 0.0032  [0.8548, 0.8680]
+  Plain yes/no classifier        0.8467 +- 0.0023  [0.8398, 0.8537]   S - this: +0.0146 [+0.0109, +0.0182]  p=0.000
+  Plain + running max            0.8467 +- 0.0023  [0.8399, 0.8537]   S - this: +0.0145 [+0.0108, +0.0181]  p=0.000
+
+AP 3 s
+  Survival head (main LSTM)      0.5373 +- 0.0017  [0.5189, 0.5563]
+  Plain yes/no classifier        0.5310 +- 0.0049  [0.5108, 0.5495]   S - this: +0.0063 [+0.0017, +0.0113]  p=0.000
+  Plain + running max            0.5314 +- 0.0048  [0.5112, 0.5498]   S - this: +0.0059 [+0.0012, +0.0108]  p=0.010
+
+Brier 1 s
+  Survival head (main LSTM)      0.0174 +- 0.0001
+  Plain yes/no classifier        0.0175 +- 0.0002
+  Plain + running max            0.0175 +- 0.0002
+
+ECE 1 s
+  Survival head (main LSTM)      0.0036 +- 0.0013
+  Plain yes/no classifier        0.0035 +- 0.0004
+  Plain + running max            0.0035 +- 0.0004
+
+Brier 3 s
+  Survival head (main LSTM)      0.0645 +- 0.0003
+  Plain yes/no classifier        0.0650 +- 0.0005
+  Plain + running max            0.0650 +- 0.0005
+
+ECE 3 s
+  Survival head (main LSTM)      0.0139 +- 0.0034
+  Plain yes/no classifier        0.0128 +- 0.0021
+  Plain + running max            0.0127 +- 0.0022
+
+Integrated Brier
+  Survival head (main LSTM)      0.0306 +- 0.0002
+  Plain yes/no classifier        0.0308 +- 0.0003
+  Plain + running max            0.0308 +- 0.0003
+
+C-index
+  Survival head (main LSTM)      0.7905 +- 0.0042
+  Plain yes/no classifier        0.7595 +- 0.0088
+  Plain + running max            0.7595 +- 0.0088
+
+rows not monotone %
+  Survival head (main LSTM)      0.0000 +- 0.0000
+  Plain yes/no classifier       49.9356 +- 5.5503
+  Plain + running max            0.0000 +- 0.0000
+
+mean drop
+  Survival head (main LSTM)      0.0000 +- 0.0000
+  Plain yes/no classifier        0.0008 +- 0.0002
+  Plain + running max            0.0000 +- 0.0000
+
+max drop
+  Survival head (main LSTM)      0.0000 +- 0.0000
+  Plain yes/no classifier        0.0819 +- 0.0097
+  Plain + running max            0.0000 +- 0.0000
+

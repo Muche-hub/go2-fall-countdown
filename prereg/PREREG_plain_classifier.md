@@ -46,3 +46,10 @@ for s in 0 1 2 3 4; do python3 train/plain_classifier.py train --seed $s; done
 python3 train/plain_classifier.py score
 ```
 Output: `results/plain_classifier.txt` and `.json`, to be copied to `paper/numbers/studies/`.
+
+---
+## Note added after the run (1 Dec 2026)
+The "Commands" section above says `python3 train/...`. That is wrong for training.
+The first attempt ran on the CPU (590 s per epoch, GPU idle). It was stopped and deleted.
+All reported runs used `~/isaaclab/IsaacLab/isaaclab.sh -p train/plain_classifier.py ...` on the GPU.
+Nothing else in the plan was changed after seeing results.

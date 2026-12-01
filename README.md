@@ -185,6 +185,12 @@ All choices were made on the validation split (`paper/numbers/isaac/summary.csv`
   budget) but also alarms more faulty robots that stay up (91.3 % vs 83.9 %), and in MuJoCo the LSTM has a slightly
   higher average precision (by 0.007 to 0.009 at 1 to 3 s). So we keep the LSTM and do not claim it is better. The
   matched comparison is post hoc: `docs/MATCHED_ALARM_RESULT.md`.
+- **Survival head or plain yes/no classifier.** Post hoc, on the already-used locked test set (same LSTM, same data,
+  5 seeds), the survival head was compared with a plain classifier that has one yes/no output per horizon. The survival
+  head ranks risk slightly better at every horizon: AUROC +0.001 at 0.5 s, +0.002 at 1 s, +0.007 at 2 s, +0.015 at
+  3 s. Calibration is the same. The plain classifier's outputs are not monotone in 49.9 % of rows, but a running max
+  fixes that at no cost, so monotone output is not a reason for the survival head. The survival head follows the
+  discrete-time survival model of [16]. Details: [`docs/PLAIN_CLASSIFIER_RESULT.md`](docs/PLAIN_CLASSIFIER_RESULT.md).
 - **Baselines.** Logistic regression has one configuration (no sweep); MLP and TCN widths were swept on validation.
 
 ### Locked test set: what "locked" means here

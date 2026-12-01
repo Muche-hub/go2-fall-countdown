@@ -528,11 +528,14 @@ def story(a, R, S, SC, plan, conds, design, rows_path):
         clip = os.path.join(outd, f"story_{tag}_{idx}b_ep{e:04d}.mp4")
         CAPTION["text"] = f"{name}: {size}  |  {REGION_WORD[reg].split(':')[0].lower()}"
         print(f"{reg}  episode {e} ({item[1]}, {size}) -> {clip}", flush=True)
-        r0, r1 = make_video(R, S, SC, item, conds[design], reg, clip, a.fps, a.look)
-        for tag, r, cn in (("no system", r0, "none"), ("ours", r1, design)):
-            ref = rowmap.get((e, cn))
-            same = ref is None or int(float(ref["fell"])) == int(r["fell"])
-            print(f"   {tag:9s} fell={r['fell']}  {r.get('reason', '')}" + ("" if same else "   WARNING: differs from the rows file"))
+        if os.path.exists(clip) and os.path.getsize(clip) > 0:
+            print("   (clip already made: reused)", flush=True)
+        else:
+            r0, r1 = make_video(R, S, SC, item, conds[design], reg, clip, a.fps, a.look)
+            for who, r, cn in (("no system", r0, "none"), ("ours", r1, design)):
+                ref = rowmap.get((e, cn))
+                same = ref is None or int(float(ref["fell"])) == int(r["fell"])
+                print(f"   {who:9s} fell={r['fell']}  {r.get('reason', '')}" + ("" if same else "   WARNING: differs from the rows file"))
         parts += [card, clip]
     CAPTION["text"] = ""
     lst = os.path.join(outd, f"story_{tag}_list.txt")

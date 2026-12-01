@@ -1,10 +1,11 @@
 """matched_alarm.py - the models of the main table compared at ONE matched false-alarm rate (post hoc).
 
-Plan written before the run: prereg/PREREG_matched_alarm.md.  CAUTION level only (chance of a fall within 3 s).
+Plan written before the run: prereg/PREREG_matched_alarm.md (with its amendment: scored every 20 ms, alarm on after
+5 steps, exactly as the main table).  CAUTION level only (chance of a fall within 3 s).
 For each model and seed: the threshold is the lowest one whose VALIDATION healthy-alarm rate is <= target; it is then
 applied unchanged to the locked test set.  No training, no choice on the test set.
 
-    python3 train/matched_alarm.py            # first run scores the validation split (GPU, a few minutes per model)
+    python3 train/matched_alarm.py            # first run scores validation and test at 20 ms (GPU, long); cached after
     python3 train/matched_alarm.py --check    # only the pure-numpy logic self-test
 
 Writes results/matched_alarm.json and .txt (copy to paper/numbers/studies/ to track them).
@@ -23,7 +24,7 @@ ROOT = os.path.expanduser("~/go2_fall_countdown")
 RES = f"{ROOT}/results"
 TARGETS = (0.02, 0.05, 0.10)
 GRID = np.round(np.arange(0.05, 0.951, 0.01), 2)
-HOLD_ROWS = 1            # 5 control steps = 0.1 s = one cached row (rows are every 0.1 s)
+HOLD_ROWS = ev.HOLD      # alarm on after 5 steps in a row (0.1 s), every row = one 20 ms control step
 BOX_H = 3.0              # CAUTION looks 3 s ahead
 
 
@@ -31,11 +32,9 @@ BOX_H = 3.0              # CAUTION looks 3 s ahead
 
 def episode_max_chance(c3, owner, eps):
     """Highest 3-s chance each episode ever reaches (an alarm ever turns on  <=>  this reaches the threshold)."""
-    mx = {}
-    for e in eps:
-        sel = owner == e
-        mx[e] = float(c3[sel].max()) if sel.any() else -np.inf
-    return mx
+    mx = np.full(int(owner.max()) + 1, -np.inf)
+    np.maximum.at(mx, owner, c3.astype(np.float64))
+    return {e: float(mx[e]) for e in eps}
 
 
 def pick_threshold(c3, owner, meta, eps, target, grid=GRID):
@@ -43,7 +42,8 @@ def pick_threshold(c3, owner, meta, eps, target, grid=GRID):
     healthy = [e for e in eps if int(meta[e]["n_causes"]) == 0]
     if not healthy:
         raise ValueError("no healthy episode")
-    mx = episode_max_chance(c3, owner, healthy)
+    r = ev.rolling_min(c3, owner, HOLD_ROWS)          # same trigger as the alarm rule: HOLD rows in a row
+    mx = episode_max_chance(r, owner, healthy)
     v = np.array([mx[e] for e in healthy])
     for th in grid:
         if np.mean(v >= th) <= target + 1e-12:
@@ -70,9 +70,9 @@ def mean_sd(rows, key):
 
 # ---------------- data side (needs torch and the caches; mirrors train/stats.py) ----------------
 
-def score_val(run):
-    """3-s chance curves of a finished run on every 5th step of the validation split, cached next to the run."""
-    path = os.path.join(RES, run, "pred_val_s5.npz")
+def score_split(run, split):
+    """3-s chance (last column) of a finished run on EVERY 20 ms step of 'val' or 'test', cached next to the run."""
+    path = os.path.join(RES, run, f"c3_{split}_s1.npz")
     if os.path.exists(path):
         z = np.load(path)
         return {k: z[k] for k in z.files}
@@ -83,7 +83,10 @@ def score_val(run):
     rd = os.path.join(RES, run)
     cfg = json.load(open(os.path.join(rd, "config.json")))
     ck = torch.load(os.path.join(rd, "best.pt"), map_location="cpu", weights_only=False)
-    cache = Cache(f"{ROOT}/data/full_cache", cfg["labels"])
+    if split == "val":
+        cache = Cache(f"{ROOT}/data/full_cache", cfg["labels"])
+    else:
+        cache = Cache(f"{ROOT}/data/locked_cache", "locked_labels")
     select_signals(cache, cfg.get("signals", "all"))
     model = build_model(cfg["model"], len(cache.signals), cache.n_box, ap_.Namespace(**cfg))
     model.load_state_dict(ck["model"])
@@ -91,13 +94,13 @@ def score_val(run):
     model.to(dev)
     Z, _ = standardize(cache.X, np.array(ck["mean"], np.float32), np.array(ck["std"], np.float32))
     b = WindowBatcher(Z, cache.Y, cfg["win"], dev, dev)
-    eps = cache.episodes("val")
+    eps = cache.episodes(split)
     ends, owner = window_ends(cache, eps, cfg["win"], stride=1, first=cfg.get("score_from_step", 0))
-    ends, owner = ends[::5], owner[::5]
-    C = ev.fall_chance(ev.predict(model, b, ends)).astype(np.float32)
-    out = {"C": C, "owner": owner, "t": ((ends - cache.ep_start[owner]) * cache.dt).astype(np.float32)}
+    C = ev.fall_chance(ev.predict(model, b, ends))
+    out = {"c3": C[:, -1].astype(np.float32), "owner": owner.astype(np.int32),
+           "t": ((ends - cache.ep_start[owner]) * cache.dt).astype(np.float32)}
     np.savez_compressed(path, **out)
-    del b
+    del b, Z, C
     if dev.type == "cuda":
         torch.cuda.empty_cache()
     return out
@@ -119,10 +122,10 @@ def main():
         per_target = {t: [] for t in TARGETS}
         own = []
         for run in runs:
-            v = score_val(run)
-            te = S.predict_cached(run)
-            v3, vo = v["C"][:, -1], v["owner"]
-            t3, to, tt = te["C"][:, -1], te["owner"], te["t"]
+            v = score_split(run, "val")
+            te = score_split(run, "test")
+            v3, vo = v["c3"], v["owner"]
+            t3, to, tt = te["c3"], te["owner"], te["t"]
             veps, teps = sorted(set(vo.tolist())), sorted(set(to.tolist()))
             for tg in TARGETS:
                 thr, met = pick_threshold(v3, vo, val_meta, veps, tg)
@@ -154,7 +157,7 @@ def main():
             lines.append(f"{name:10s} {100 * tg:5.0f}% {thr:5.2f} {cells[0]:>18s} {cells[1]:>15s} {cells[2]:>13s} {cells[3]:>9s} {cells[4]:>20s} {cells[5]:>16s}"
                          + (f"   (target not reachable on val for {miss} seed(s))" if miss else ""))
         lines.append("")
-    lines += ["--- check: each model at its OWN threshold (main-table rule), at 0.1 s resolution ---", hdr]
+    lines += ["--- check: each model at its OWN threshold (main-table rule); must match the main table ---", hdr]
     for name in groups:
         rows = table[name]["own"]
         if rows:
@@ -204,6 +207,12 @@ def selftest():
     assert 2.0 <= r["median_warning_s"] <= 3.0, r
     thr_none, met_none = pick_threshold(np.full_like(c, 0.99), owner, meta, eps, 0.0)
     assert (not met_none) and thr_none == GRID[-1]
+    # a single high sample must NOT raise the alarm (needs HOLD rows in a row), a long one must
+    c2 = np.full(L, 0.05); c2[10] = 0.9
+    a1 = ev.hysteresis_alarm(c2, np.zeros(L, int), 0.3, 0.21, HOLD_ROWS)
+    assert not a1.any()
+    c2[10:10 + HOLD_ROWS + 2] = 0.9
+    assert ev.hysteresis_alarm(c2, np.zeros(L, int), 0.3, 0.21, HOLD_ROWS).any()
     print("self-test OK")
 
 

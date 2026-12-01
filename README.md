@@ -264,8 +264,8 @@ the robot is doing.
 ## Recommendation
 
 - **Use it** as a warning layer on a Go2 that is already supervised, at 50 Hz, after re-tuning the two thresholds in
-  shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action such as
-  stopping or slowing down, and keep stronger reactions for IMMINENT.
+  shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action, such as
+  switching to the safe policy and standing still, and keep stronger reactions, such as the crouch, for IMMINENT.
 - **Keep the current practice** (the operator's judgement and recovery after a fall) for heavy loads, where most falls
   are sinking falls and IMMINENT warns only 36.5 % of them, and on a new robot or floor until the re-tuning is done.
 - **Withdraw the recommendation** if, after re-tuning on the real robot, IMMINENT alarms more than 2 % of healthy walks,
@@ -283,8 +283,14 @@ As a follow-up (commit 6b248a4) we combined them: stop at CAUTION, and brace onl
 - prevented more falls than stopping alone: 23 episodes were saved only by the combined reflex and 8 only by stopping
   (p = 0.011).
 
+The second follow-up replaced the hand-made reaction with a trained one, as Dr. Hussein had suggested: a safe policy
+fine-tuned in Isaac Lab (`isaac/safe_policy/`). A first rule that let the robot walk again 1 s after the alarm did not
+beat the hand-made reflex (seed 9302), so the final design keeps the safe policy on. Tested once on a new seed, with a
+plan written before the run, it prevented 64 falls and caused 11, and it saved more falls than the combined reflex
+(48 episodes saved only by the switch, 5 only by the reflex; p < 0.001).
+
 This is why the recommendation keeps CAUTION for gentle actions. Sources:
-`paper/numbers/reflex/reflex_lstm21_summary.txt` and `reflex_lstm21_mcnemar.txt`.
+`paper/numbers/reflex/reflex_lstm21_summary.txt`, `reflex_lstm21_mcnemar.txt` and `docs/policy_switch/README.md`.
 
 ## Serving: API and web page
 

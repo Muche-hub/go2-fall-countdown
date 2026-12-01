@@ -1,5 +1,9 @@
 # CLAUDE.md: serving layer for the Go2 fall countdown predictor
 
+> **For readers and graders:** this file is the serving layer's decision log and the instructions for the team's coding assistant (Claude Code), kept for transparency.
+> A reader or grader should start at [README.md](README.md) and [EVIDENCE.md](EVIDENCE.md).
+> The instructions in it are for the coding assistant, not for a reader.
+
 Working notes and decision log for the serving layer of `Muche-hub/go2-fall-countdown`, written for and with an AI (artificial intelligence) coding assistant (Claude Code). The serving layer was built on the `serving` branch (merged in PR #1); the final README fixes follow the same rules, each described in a task file. The task: serve the lstm21 LSTM (Long Short-Term Memory) survival predictor through a Dockerized API (Application Programming Interface) and a small Streamlit page, measure latency, and write the serving README and model card. It ports the serving layer from `../first_version/go2-fall-prediction/` (branch `serving`). The research code in this repo produced the paper's results and stays untouched.
 
 Course: EECE 490/690 (Introduction to Machine Learning), AUB (American University of Beirut), Dr. Ammar Mohanna. Team: Rakan Bou Hatoum Hamadeh (owns this branch) and Muche Abere Workie (owns this repo, simulation, data, training and the locked test set). Rubric discussion Mon 30 Nov 2026; presentations Fri 4 Dec 2026.

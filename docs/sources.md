@@ -25,7 +25,7 @@ for the project but is not in that list.
 
 ## Survival models
 
-- Gensheimer, Narasimhan (2019). A scalable discrete-time survival model for neural networks. PeerJ 7:e6257. doi:10.7717/peerj.6257 Supports: a discrete-time survival output for neural networks that keeps censored cases. Not cited in the README.
+- [16] M. F. Gensheimer, B. Narasimhan. A scalable discrete-time survival model for neural networks. *PeerJ* 7:e6257, 2019. doi:10.7717/peerj.6257 Supports: a discrete-time survival output for neural networks that keeps censored cases. Used: README [16], "How it works" (step 3) and "Model selection".
 
 ## Alarm design and reaction time
 
@@ -33,11 +33,11 @@ for the project but is not in that list.
 - [11] EEMUA 191, ANSI/ISA-18.2 and IEC 62682 (alarm management), as summarised in "Alarm management by the numbers", *Chemical Engineering*. https://www.chemengonline.com/alarm-management-numbers/ Supports: about 12 alarms per hour is the most an operator can handle over time. Used: README [11], "What counts as success".
 - [15] J. P. Bliss, R. D. Gilson, J. E. Deaton. Human probability matching behaviour in response to alarms of varying reliability. *Ergonomics* 38(11):2300–2312, 1995. Supports: with many false alarms, people respond slower or ignore alarms (the cry-wolf effect). Used: README [15], "Responsible use".
 - Manzey, Gerard, Wiczorek (2014). Ergonomics 57(12). Supports: the cry-wolf effect, together with [15]. Not cited in the README.
-- Wiczorek, Manzey, Zirk (2014). Benefits of decision-support by likelihood versus binary alarm systems: does the number of stages make a difference? Proc. HFES 58th Annual Meeting, 380-384. https://core.ac.uk/download/188356033.pdf Supports: an alarm with a warning stage and an alarm stage led to fewer wrong decisions than a single yes/no alarm, mainly through fewer false alarms; a basis for the two-level alarm. Not cited in the README.
+- [17] R. Wiczorek, D. Manzey, A. Zirk. Benefits of decision-support by likelihood versus binary alarm systems: does the number of stages make a difference? *Proceedings of the Human Factors and Ergonomics Society Annual Meeting* 58(1):380–384, 2014. https://core.ac.uk/download/188356033.pdf Supports: an alarm with a warning stage and an alarm stage led to fewer wrong decisions than a single yes/no alarm, mainly through fewer false alarms; a basis for the two-level alarm. Used: README [17], "How it works" (step 4).
 
 ## Evaluation and leakage
 
-- Kapoor, Narayanan (2023). Leakage and the reproducibility crisis in machine-learning-based science. Patterns 4(9), 100804. doi:10.1016/j.patter.2023.100804 Supports: leakage affected at least 294 papers across 17 fields; why episodes are split as a whole, the test set is locked, and its reuse is disclosed. Not cited in the README.
+- [18] S. Kapoor, A. Narayanan. Leakage and the reproducibility crisis in machine-learning-based science. *Patterns* 4(9):100804, 2023. doi:10.1016/j.patter.2023.100804 Supports: leakage affected at least 294 papers across 17 fields; why episodes are split as a whole, the test set is locked, and its reuse is disclosed. Used: README [18], "Locked test set".
 - Breck, Cai, Nielsen, Salib, Sculley (2017). The ML Test Score: a rubric for ML production readiness and technical debt reduction. IEEE Big Data 2017. Supports: checking that serving gives the same inputs and outputs as training (training/serving skew), which the serving tests do. Not cited in the README.
 
 ## Sim-to-sim and sim-to-real

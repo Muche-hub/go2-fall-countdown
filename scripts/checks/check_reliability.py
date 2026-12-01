@@ -101,7 +101,7 @@ EXPECTED = {
             "2,000 timed calls with none failed (`serving/latency.txt`). Cite it"),
 }
 
-# Rak's meaning of two vague words, set on 30 Nov 2026 before the first run of this script
+# Rakan'smeaning of two vague words, set on 30 Nov 2026 before the first run of this script
 A_LOT = 0.1         # R7: median over the 30 runs of the largest change of the 3 s chance above this
 FEW_RUNS = 5        # R13: at most this many runs with a first-alarm time that moves by more than MOVE_S
 MOVE_S = 0.1        # R13: 5 steps, the alarm's hold time
@@ -340,14 +340,14 @@ def window_means(d):
 
 
 def r9_follow_up(runs):
-    """Rak's check after the first run: could a sign test on the hip angles find a front-leg swap?"""
+    """Rakan'scheck after the first run: could a sign test on the hip angles find a front-leg swap?"""
     front, rear, standing = [], [], 0
     for run in runs:
         hips = run["x"][:, JOINTS][:, :4].astype(float)  # FL, FR, RL, RR hip, as sent (falls up to the fall)
         front.append(window_means(hips[:, 0] - hips[:, 1]).min())
         rear.append(window_means(hips[:, 2] - hips[:, 3]).min())
         standing += bool(np.allclose(hips[0], STANDING[:4], atol=1e-6, rtol=0))
-    return ("Follow-up, added 30 Nov 2026 after the first run: Rak checked whether the swap can be seen in the mean "
+    return ("Follow-up, added 30 Nov 2026 after the first run: Rakan checked whether the swap can be seen in the mean "
             f"FL_hip - FR_hip angle. Over every {data.WINDOW_STEPS}-step window of the {len(runs)} correct runs "
             f"(falls up to the fall), the front mean drops below 0 in {sum(m < 0 for m in front)} of {len(runs)} "
             f"runs (lowest {min(front):+.3f} rad); the rear mean (RL_hip - RR_hip) drops below 0 in "
@@ -438,7 +438,7 @@ def r11_held_sample(client, runs, clean):
 
 
 def r11_follow_up(n_places, state_diffs, warnings_changed, biggest, clean):
-    """Rak's check after the first run: the alarm states step by step, and what is behind the largest change."""
+    """Rakan'scheck after the first run: the alarm states step by step, and what is behind the largest change."""
     parts = []
     for level in LEVELS:
         diffs = state_diffs[level]

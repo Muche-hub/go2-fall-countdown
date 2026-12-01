@@ -1,6 +1,6 @@
 # Sources
 
-Rak's background research for the README, grouped by topic. Each line gives the source, what it supports, and where
+Rakan's background research for the README, grouped by topic. Each line gives the source, what it supports, and where
 the README uses it. [n] is the number in the README's References. A source marked "not cited in the README" was read
 for the project but is not in that list.
 

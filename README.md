@@ -38,13 +38,16 @@ disturbances and faults are what our simulated episodes contain.
   quadruped on slippery, rough or unfamiliar ground, which supervises it. CAUTION goes off too often for a person to keep
   responding to, and IMMINENT comes too late for a person to react, so the alarms are meant for the robot (see
   [What counts as success](#what-counts-as-success)). The predictor sits on top of any walking controller: it only reads
-  the robot's sensors and changes nothing in the controller.
+  the robot's sensors and changes nothing in the controller. Dr. Hussein Hussein (Department of Mechanical Engineering,
+  AUB) pointed out a possible benefit: the predictor judges the risk from the robot's own body sensors alone, so warning
+  of a fall does not depend on a camera or a scan of the terrain. It cannot replace them for planning where to step,
+  because it sees how the robot is already moving, not the ground ahead.
 - **Why not a simple rule.** A tilt-angle rule is the obvious alternative, and we test it as a baseline. It warns of
   most falls, but late: at the CAUTION level it warns 46.8 % of falls at least 1 s ahead, against 66.2 % for the LSTM,
   and its IMMINENT warnings come a median of 0.10 s before the fall, against 0.40 s. Looking at how the motion develops
   over the last 2 s, not only at the current tilt, is what gives the extra time. This matches earlier work on a humanoid
   robot, where learned fall predictors gave both fewer false alarms and more warning time than hand-written rules [8].
-- **Switching to a safer policy, tested.** Dr. Hussein Hussein (Department of Mechanical Engineering, AUB) suggested
+- **Switching to a safer policy, tested.** Dr. Hussein suggested
   using the alarm to switch the robot's walking policy: when the chance of a fall passes the CAUTION threshold, the
   robot switches to a safer, more conservative policy, and goes back to the normal one once the risk drops. A similar
   idea has been published: predicting slips from the robot's own sensors and switching to a more careful gait [9]. We

@@ -87,7 +87,7 @@ two guidelines come from driving and process plants, not robots, so we use them 
 | Name | Inputs | Seeds | Used for |
 |---|---|---|---|
 | **lstm33** (main model) | 33 signals: gyro, accelerometer, projected gravity, 12 joint positions, 12 joint velocities | 5 (mean ± SD) | all headline numbers below, the paper figures |
-| **lstm21** (robot model) | 21 signals a real Go2 provides: no joint velocities | 5 for the studies; **seed 0 is served** | the API and web page (see [Serving](#serving-api-and-web-page)), the planned real-robot test |
+| **lstm21** (robot model) | 21 signals (IMU and the 12 joint positions): no joint velocities. A sensor ablation showed they add almost nothing (Isaac validation, 5 seeds: AUROC 1 s 0.953 vs 0.955, 3 s 0.864 vs 0.865; `paper/numbers/studies/wide_summary.txt`) | 5 for the studies; **seed 0 is served** | the API and web page (see [Serving](#serving-api-and-web-page)), the planned real-robot test |
 
 The served model is `lstm21_s0`, the first of five seeds. The five seeds were all trained and scored before it was
 exported, and seed 0 was **not** picked for its results: it is the weakest of the five on IMMINENT (91.3 % of falls
@@ -107,7 +107,7 @@ Every alarm number comes with its cost in the same cell. Source files are in `pa
 | Baselines | See [Baselines and their costs](#baselines-and-their-costs). In our main setting (neural nets trained with sensor noise) LSTM ≈ TCN, and both beat MLP, logistic regression and the tilt rule. Under matched training the MLP is as good or better **in distribution**; the sequence model's argument is robustness under a shift (below). |
 | Sim-to-sim, zero-shot (MuJoCo, 2,879 episodes scored, nothing retrained or re-tuned; 2,880 were recorded and one healthy run, m02068 on stairs up, fell without a fault and is left out, as in the Isaac data) | AUROC 0.955 → **0.940** (1 s). The alarms degrade more than AUROC: IMMINENT warns **93.2 % → 69.2 %** of falls; CAUTION alarms **10.0 % → 14.8 %** of healthy runs (lstm33; lstm21: 12.6 % → 22.1 %, seed 0: 12.0 % → 26.4 %). The MLP drops 0.936 → 0.873 and alarms **47.1 %** of healthy runs. |
 | Sensors | 21, 33 and 64 signals have the same AUROC (0.953 / 0.955 / 0.955 on validation). More signals do lower CAUTION false alarms: healthy runs alarmed 9.2 % / 8.2 % / 5.3 % (Isaac validation), 22.1 % / 14.8 % / 13.6 % (MuJoCo). So the 21-signal choice costs false alarms (`paper/numbers/studies/wide_summary.txt`). |
-| Speed | ≈ **3 ms** per prediction on a laptop CPU (NumPy, 1 thread; 20 ms budget). Through the HTTP API: median ≈ 8 ms, p99 ≈ 9 – 12 ms ([`serving/latency.txt`](serving/latency.txt)). |
+| Speed | ≈ **3 ms** per prediction on a laptop CPU (NumPy, 1 thread; 20 ms budget). Through the HTTP API: median ≈ 8 ms, p99 ≈ 9 – 12 ms ([`serving/latency.txt`](serving/latency.txt), [`serving/README.md#latency`](serving/README.md#latency)). |
 | Closed loop (MuJoCo, 600 paired episodes, 279 falls without a reflex) | STOP at CAUTION + BRACE at IMMINENT prevents **19.0 %** of falls (95 % CI 14.8 – 24.0), about 62 % of the best perfect-warning reflex (30.5 %), and delays another 36 % by ≈ 2 s. **Cost:** the reflex starts on 24.3 % of healthy robots and makes **21 of 321** robots fall that would not have fallen (6.5 %). Net: 53 falls prevented − 21 caused = **+32**. BRACE at CAUTION alone is net harmful (prevents 62 falls, causes 72). COMBO vs STOP-only: 23 vs 8 falls prevented only by one of them, McNemar exact p = 0.011 (`mujoco/reflex_mcnemar.py`). A 0.1 s extra delay cuts the gain to +5. |
 | Known limit | "sinking" falls (legs give way, trunk drops) are hard: IMMINENT catches ≈ **40 %** in MuJoCo (37.5 % on the held-out half, 48.9 % after training on both simulators) against ≈ **96 %** of tipping falls (lstm33, all MuJoCo runs, `mujoco_fall_type.json`; the lstm21 model card gives 36.5 % and 96.8 % for seed 0). |
 
@@ -127,7 +127,7 @@ comparison at one common false-alarm rate has not been run (see [Status](#status
 | TCN | 0.956 | 0.791 | 4.3 % | 9.5 | 94.5 % | 0.940 | 16.3 % |
 | MLP | 0.936 | 0.735 | 4.5 % | 10.9 | 96.1 % | 0.873 | 47.1 % |
 | Logistic regression | 0.896 | 0.696 | 17.3 % | 55.4 | 81.3 % | 0.888 | 33.2 % |
-| Tilt rule (2 features) | 0.840 | 0.603 | 9.7 % | 42.4 | 86.2 % | 0.833 | — |
+| Tilt rule (2 features) | 0.840 | 0.603 | 9.7 % | 42.4 | 86.2 % | 0.833 | 12.5 % |
 | lstm21 (robot) | 0.954 | — | 12.6 % | — | 93.3 % | 0.939 | 22.1 % |
 
 How to read it:
@@ -167,7 +167,7 @@ All choices were made on the validation split (`paper/numbers/isaac/summary.csv`
 - **Window.** Validation loss favours shorter windows (0.5 s: 0.015349, 1 s: 0.015959, 2 s: 0.016941, 4 s: 0.017905) and so
   do healthy false alarms (4.0 % at 0.5 s, 6.5 % at 2 s), while AUROC at 3 s favours longer ones (0.867, 0.875, 0.888,
   0.893). Validation losses of different windows are not strictly comparable. We use 2 s.
-  <!-- TODO (Muche): add one sentence on why 2 s was chosen -->
+  We chose 2 s because it gains 0.013 AUROC at 3 s over 1 s (0.875 to 0.888), while 4 s adds only 0.005 more (0.893) at twice the sequence length and compute per step.
 - **Baselines.** Logistic regression has one configuration (no sweep); MLP and TCN widths were swept on validation.
 
 ### Locked test set: what "locked" means here
@@ -309,7 +309,7 @@ go2-fall-countdown/
 ├── serving/                 5. API (FastAPI), model card, latency
 ├── src/go2countdown/        serving: input checks and output logic
 ├── ui/                      serving: Streamlit page
-├── tests/                   serving: 85 tests and 30 test episodes
+├── tests/                   serving: 89 tests and 30 test episodes
 ├── scripts/                 serving: container checks, latency measurement, test-fixture builder
 ├── models/lstm21.npz        the served predictor (md5 42624dbb076dc2318a160e8432cd000d)
 ├── Dockerfile.api, Dockerfile.ui, docker-compose.yml, requirements-*.txt, pyproject.toml

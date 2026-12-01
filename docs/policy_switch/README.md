@@ -40,7 +40,7 @@ Exact tables: `docs/policy_switch/paper_compact/tables_ours.tex`. Plans written 
 4. Quick check on a new seed (not the final one; the scripts refuse seeds that were already used):
    `python3 mujoco/reflex_test_study2.py --n 10 --rec_seed 9500 --variants final --ep_s 40`
 5. The final test (seed 9303) was run once and its script refuses to overwrite: `--final` is required.
-6. Unit tests: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest -q tests/test_study2.py tests/test_scenario.py tests/test_map.py tests/test_map2.py tests/test_cautious.py tests/test_rescore.py tests/test_reflex_safe.py`
+6. Unit tests: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest -q tests/test_study2.py tests/test_scenario.py tests/test_map.py tests/test_map2.py tests/test_cautious.py tests/test_rescore.py tests/test_reflex_safe.py tests/test_design_video.py`
 
 ## Files
 `mujoco/`: reflex_test_safe.py (Study 1), reflex_test_study2.py (main test), scenario_study.py, map_study.py,

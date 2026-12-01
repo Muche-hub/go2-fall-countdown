@@ -128,7 +128,9 @@ Every alarm number comes with its cost in the same cell. Source files are in `pa
 
 Locked Isaac test, 5 seeds, mean. Every model's alarm thresholds are its own, chosen on validation (CAUTION: max F1;
 IMMINENT: most falls caught with ≤ 2 % healthy and ≤ 20 % faulty-survivor alarms), so the realised costs differ. A
-comparison at one common false-alarm rate has not been run (see [Status](#status)). Source: `paper/numbers/isaac/final_test.csv`, `stats_test.json`.
+comparison at the same false-alarm rate (2, 5 and 10 % of healthy runs, thresholds set on validation, post hoc) is in
+`docs/MATCHED_ALARM_RESULT.md`: LSTM and TCN are about equal and both warn earlier than logistic regression and the
+tilt rule. Source: `paper/numbers/isaac/final_test.csv`, `stats_test.json`.
 
 | Model | AUROC 1 s | C-index | CAUTION: healthy alarmed | CAUTION: false alarms / h | IMMINENT: falls warned | MuJoCo: AUROC 1 s | MuJoCo: healthy alarmed (CAUTION) |
 |---|---|---|---|---|---|---|---|
@@ -410,7 +412,6 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 - [x] MuJoCo zero-shot sim-to-sim, fall-type analysis, training on both simulators
 - [x] Warning time, CPU speed, alarm-triggered reflex
 - [x] Serving layer: API, web page, Docker, tests, model card
-- [ ] Baseline comparison at one common false-alarm rate (set on validation)
 - [ ] Real-robot test (shadow mode first, then safe pushes, slips and falls). **Not measured:** sim-to-real shift.
       The constraints we can report today are latency, false-alarm cost and sim-to-sim shift.
 - [ ] Paper

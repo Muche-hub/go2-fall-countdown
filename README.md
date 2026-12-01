@@ -179,6 +179,12 @@ All choices were made on the validation split (`paper/numbers/isaac/summary.csv`
   do healthy false alarms (4.0 % at 0.5 s, 6.5 % at 2 s), while AUROC at 3 s favours longer ones (0.867, 0.875, 0.888,
   0.893). Validation losses of different windows are not strictly comparable. We use 2 s.
   We chose 2 s because it gains 0.013 AUROC at 3 s over 1 s (0.875 to 0.888), while 4 s adds only 0.005 more (0.893) at twice the sequence length and compute per step.
+- **Why the LSTM and not the TCN.** The LSTM was fixed as the main model on validation before the TCN was trained; the
+  TCN is a baseline added afterwards. The two are tied on AUROC in every training condition we tested. At the same
+  false-alarm rate, the TCN warns slightly earlier (66.3 % vs 62.7 % of falls warned at least 1 s ahead at a 5 %
+  budget) but also alarms more faulty robots that stay up (91.3 % vs 83.9 %), and in MuJoCo the LSTM has a slightly
+  higher average precision (by 0.007 to 0.009 at 1 to 3 s). So we keep the LSTM and do not claim it is better. The
+  matched comparison is post hoc: `docs/MATCHED_ALARM_RESULT.md`.
 - **Baselines.** Logistic regression has one configuration (no sweep); MLP and TCN widths were swept on validation.
 
 ### Locked test set: what "locked" means here

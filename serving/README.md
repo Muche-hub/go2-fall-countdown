@@ -7,6 +7,11 @@ container and a small Streamlit page. lstm21 is an LSTM (Long Short-Term Memory)
 0.1, 0.2, ..., 3.0 s. Two alarms come from these chances: CAUTION (a fall within 3 s has become
 possible) and IMMINENT FALL (a fall within 1 s).
 
+The serving layer was first built for the team's earlier version of this project
+(Muche-hub/go2-fall-prediction, branch serving) and then ported here: the request format (without
+the joint velocities, which lstm21 does not use), the input checks and the latency method carried
+over, and the model and its outputs changed.
+
 The model runs in plain numpy (`mujoco/np_predictor.py`), so serving it needs no PyTorch and no GPU.
 The API reports chances and alarms. It does not decide what the robot should do.
 

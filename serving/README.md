@@ -417,8 +417,9 @@ From the repository root, with requirements-dev.txt installed:
 .venv/bin/python -m pytest
 ```
 
-There are 89 serving tests. pytest also runs the 73 tests of the policy-switch study (docs/policy_switch/),
-162 in total, in about 2 minutes, most of it for the window test. pyproject.toml
+There are 89 serving tests. pytest also runs the 73 tests of the policy-switch study (docs/policy_switch/)
+and the 1 test of the plain-classifier study (tests/test_plain_classifier.py), 163 in total, in about 2
+minutes, most of it for the window test. pyproject.toml
 lets the tests import `go2countdown`, `serving` and `np_predictor` without installing them. The tests
 do not need Docker; the API tests use FastAPI's test client.
 

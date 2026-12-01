@@ -20,6 +20,40 @@ real-robot data yet.
 
 **Demo videos (simulation only):** 24 side-by-side videos, no system vs ours, are in the [demo-videos-v1 release](https://github.com/Muche-hub/go2-fall-countdown/releases/tag/demo-videos-v1).
 
+## Start here
+
+**Who and what.** A team running a Go2 on slippery, rough or unfamiliar ground gets, from the robot's own body sensors,
+the chance of a fall within the next 3 s and two alarms (CAUTION and IMMINENT), so the robot can react before it falls.
+Each rubric criterion is mapped to its evidence in [EVIDENCE.md](EVIDENCE.md).
+
+**One command** (numpy only, no Docker, a few seconds) runs the served model, with the serving layer's code, on three
+MuJoCo test runs and compares each with `tests/data/runs.csv`. Setup as in [serving/README.md](serving/README.md#run-it-without-docker):
+```bash
+python3.14 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+PYTHONPATH=src:mujoco .venv/bin/python scripts/start_here.py
+```
+Expected: three MATCH lines, then 3 of 3 MATCH.
+- **Representative case, m02125** (push on rough ground): the robot falls at 7.02 s; CAUTION comes at 6.12 s and
+  IMMINENT at 6.32 s, 0.90 s and 0.70 s before the fall. Baseline: no per-run tilt-rule result is in the repository;
+  over all MuJoCo runs the tilt rule's median warning is 0.604 s at CAUTION and 0.094 s at IMMINENT, against 1.56 s
+  and 0.38 s for the served model (`paper/numbers/mujoco/mujoco_zero_shot.json`).
+- **Difficult cases.** m02226 (payload, falls at 8.18 s): CAUTION 2.16 s before the fall, no IMMINENT. Falls with no
+  IMMINENT warning are the known weak spot: IMMINENT warns 36.5 % of sinking falls against 96.8 % of tipping falls
+  (`paper/numbers/mujoco/warning_time_lstm21.json`). m00005 (healthy): a CAUTION false alarm at 5.06 s; CAUTION alarms
+  26.4 % of healthy MuJoCo runs and 12.0 % of healthy Isaac runs ([model card](serving/README.md#results-on-a-second-simulator-mujoco)).
+- **Strongest claim.** At CAUTION the LSTM (Long Short-Term Memory network, lstm33) warns 66.2 % of falls at least 1 s
+  ahead, the tilt rule 46.8 % (Isaac locked test, `paper/numbers/isaac/final_test.csv:19`). A safe policy switched on
+  at the alarm prevented 64 falls and caused 11 (MuJoCo; `docs/policy_switch/README.md:21`,
+  `docs/policy_switch/paper_compact/tables_ours.tex:28`).
+- **Check it yourself.** `tests/test_reference.py` compares the served numpy model with the research code's saved alarm
+  traces on 30 runs. The page (`docker compose up -d --build`, http://127.0.0.1:8501) takes a fresh `.npz` run.
+- **m02125 end to end.** Today nothing warns: the walking controller reacts only once balance is lost, and the robot
+  falls at 7.02 s. With the predictor, CAUTION at 6.12 s is the decision point: switch to the safe policy and stand
+  still; IMMINENT at 6.32 s adds a crouch. In the policy-switch main test (300 new runs) this prevented 46.4 % of the
+  falls (`docs/policy_switch/README.md:21`), and 28.6 % of healthy robots stood still for the rest of the run
+  (`docs/policy_switch/README.md:30`). m02125 was not in that test, so its own outcome there is not measured.
+
 ## The problem and who it is for
 
 A legged robot like the Go2 usually reacts to a fall only once balance is already lost: the walking controller tries

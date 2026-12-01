@@ -69,14 +69,18 @@ result files.
 | IMMINENT alarms at most 2 % of healthy runs | a reflex on a healthy robot costs a stop, or even a fall | 0.0 % (met) | 0.0 % (met) |
 | IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met) | 23.1 % (not met) |
 | CAUTION warns more than half of the falls at least 0.5 s ahead | in the reflex test, bracing with a perfect warning 0.5 s ahead prevents about as many falls as 1 s ahead (28.3 % and 26.9 %), so 0.5 s is enough for that reaction | 90.8 % (met) | not computed with the served rule |
-| An alarm-triggered reflex prevents more falls than it causes | this is the outcome a user cares about | not run | 53 prevented, 21 caused, p < 0.001 (met) |
+| An alarm-triggered reaction prevents more falls than it causes | this is the outcome a user cares about | not run | combined reflex: 53 prevented, 21 caused, p < 0.001; safe-policy switch: 64 prevented, 11 caused, p < 0.001 (met) |
 
 The first two rows are the IMMINENT budget written into the code before the locked test was opened (`IMM_HEALTHY_MAX`
-and `IMM_SURV_MAX` in `train/evaluate.py` at tag `final-val`). The last two were written down at the end of the
-project from the reflex test, so they are checks, not targets fixed in advance. Sources:
+and `IMM_SURV_MAX` in `train/evaluate.py` at tag `final-val`). The third was written down at the end of the project
+from the reflex test, so it is a check, not a target fixed in advance. The last one was also fixed in advance for the
+policy-switch test: its plan (`prereg/PREREG_final_9303.md`, tests A and B) is dated 29 Nov, before that test was run,
+but it was only committed on 1 Dec, in the same pull request as the results, so git cannot show that it was written
+before the run. Sources:
 - Isaac: the model card in [`serving/README.md`](serving/README.md);
 - MuJoCo: `paper/numbers/mujoco/mujoco_zero_shot.json` (index 0);
-- reflex test: `paper/numbers/reflex/`.
+- reflex test: `paper/numbers/reflex/`;
+- policy switch: `docs/policy_switch/paper_compact/tables_ours.tex`, Table I.
 
 **Who acts on the alarm.** A person needs about 0.7 s to react to a signal they expect and about 1.5 s to a surprise
 [10], longer than IMMINENT's median warning of 0.38 s. Process-plant alarm guidelines treat about 12 alarms per hour as

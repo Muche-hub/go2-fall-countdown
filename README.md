@@ -471,7 +471,7 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 | Proposal poster | ✔ | ✔ |
 | Serving layer: API, web page, Docker, 89 tests, model card, latency | | ✔ |
 | Reliability record (R1–R16), expected result written before each run: missing samples, restarts, a front-leg swap that cannot be detected while walking | | ✔ |
-| Independent review: README numbers rechecked against the result files; problems reported, with fixes and open items in [docs/review_log.md](docs/review_log.md) | | ✔ |
+| Independent review: README numbers rechecked against the result files; problems reported, with their fixes and documented limits in [docs/review_log.md](docs/review_log.md) | | ✔ |
 | Background research and the README's 18 references ([docs/sources.md](docs/sources.md)) | | ✔ |
 | Policy-switch results in the README: success checks, cost of a false alarm, switch delay, recommendation | | ✔ |
 | Problem and intended use, what counts as success, real-world constraint, responsible use, recommendation (README) | | ✔ |

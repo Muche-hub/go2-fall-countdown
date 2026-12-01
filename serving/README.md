@@ -22,11 +22,14 @@ src/go2countdown/data.py       reads run files, checks API inputs, builds the 21
 src/go2countdown/output.py     status, chances, countdown, alarm flags and run summary from the model's output
 serving/api.py                 the FastAPI app
 serving/latency.txt            latency measurements (scripts/measure_latency.py)
+serving/reliability.txt        reliability record, expected vs observed (scripts/checks/check_reliability.py)
 ui/app.py                      the Streamlit page; every prediction comes from the API over HTTP
 tests/                         pytest tests; tests/data holds the 30 test runs, runs.csv and Muche's traces
+tests/test_reliability.py      fast reliability tests: dropout refusal, hold-last-value, restart, leg swap
 scripts/make_test_fixtures.py  copies the 30 runs from Muche's handoff and writes tests/data/runs.csv
 scripts/measure_latency.py     writes serving/latency.txt
 scripts/checks/                checks against the running containers
+scripts/checks/check_reliability.py  writes serving/reliability.txt; in-process, no Docker
 Dockerfile.api, Dockerfile.ui, docker-compose.yml, .dockerignore
 requirements-serving.txt       what the API needs
 requirements-ui.txt            what the page needs (the full pip freeze of the ui container)
@@ -414,7 +417,7 @@ From the repository root, with requirements-dev.txt installed:
 .venv/bin/python -m pytest
 ```
 
-There are 85 tests and they take about 2 minutes, most of it for the window test. pyproject.toml
+There are 89 tests and they take about 2 minutes, most of it for the window test. pyproject.toml
 lets the tests import `go2countdown`, `serving` and `np_predictor` without installing them. The tests
 do not need Docker; the API tests use FastAPI's test client.
 
@@ -424,6 +427,8 @@ do not need Docker; the API tests use FastAPI's test client.
 | tests/test_data.py | Every input check and its message, the length limits at their edges, and the two warnings (on changed copies of a test run, since the test runs never trigger them). |
 | tests/test_window.py | One 100-step window gives the same chances as the whole run. `/predict/window` called step by step with the returned flags gives exactly the run's alarm states at every step of all 30 runs, through the window function and through HTTP for one run. |
 | tests/test_api.py | `/health` and `/model`; `/predict/run` on all 30 runs against the reference; rejected requests (including `joint_vel` and `fall_time_s`); NaN and infinity; the warnings; the window answer. |
+| tests/test_reliability.py | 4 tests on m00162 (the leg swap also on m00002): dropout refusal (a NaN sample refuses exactly the 104 window calls that hold it, then the answers are valid again); hold-last-value (one held sample keeps the chances within 0.01 in this run); restart (a new API instance in the middle of the window protocol gives identical outputs); undetected leg swap (front legs swapped are scored with no warning). |
+| scripts/checks/check_reliability.py | Not a test: runs 13 scenarios in-process (no Docker) and prints expected vs observed; `--write` saves serving/reliability.txt. See [Reliability](#reliability). |
 
 The 30 test runs are copies of Muche's handoff: 10 healthy runs, 10 faulty runs that stayed up and
 10 falls, all from MuJoCo and none from the locked test set. `scripts/make_test_fixtures.py` copied
@@ -462,6 +467,49 @@ docker compose exec ui python check_page.py
 
 On 23 Nov 2026 pytest and all of these checks passed.
 
+## Reliability
+
+`scripts/checks/check_reliability.py` runs the API on ordinary inputs, difficult inputs and three operational failures,
+and prints what we expected next to what happened. The expected behaviour was written down on 30 Nov 2026, before the
+script existed, and is printed unchanged. The full record is [`reliability.txt`](reliability.txt). It runs in-process
+(no Docker) in about a minute: `.venv/bin/python scripts/checks/check_reliability.py`. Fast versions of the failure cases
+are in `tests/test_reliability.py`. Everything here is the 30 MuJoCo test runs replayed through the API, not a live robot.
+
+| | Scenario | Observed | Result |
+|---|---|---|---|
+| R1 | All 30 runs through `/predict/run` | first CAUTION and IMMINENT times equal `runs.csv` in 30 of 30 runs | PASS |
+| R3 – R6 | Wrong rate, extra field, label field, one NaN | 422 with the reason; the NaN's step is named | PASS |
+| R7 | Joint angles sent as offsets | warning in 30 of 30 runs; the largest change of the 3 s chance has a median of 0.493 | PASS |
+| R8 | Gravity in m/s² | warning in 30 of 30 runs; all 60 first-alarm times change | PASS |
+| R9 | Front legs swapped left and right | no warning, as expected; 33 of 60 first-alarm times change, and 5 healthy runs with no alarm get a CAUTION | PASS |
+| R10 | One sample missing, sent as NaN | 104 calls refused (2.08 s with no prediction); all 7 IMMINENT warnings lost when it is 1.0 s or 2.0 s before the fall | PASS |
+| R11 | One sample missing, last value held | nothing refused and no first-alarm time changed, but the chances moved by up to 0.161, not under 0.01 as expected | DIFFERS |
+| R12 | Gaps of 0.1, 0.5 and 1.0 s, last value held | 0.1 s: no warning lost, 2 first-alarm times moved (at most 0.16 s); 0.5 s: 5 of 7 IMMINENT warnings lost | MEASURED |
+| R13 | 5 % of samples dropped at random, last value held (as in training) | first alarms moved by more than 0.1 s in 2 of 30 runs; in m00162, IMMINENT came 5.80 s earlier | PASS |
+| R14 | API restarted in the middle of a run | identical outputs at all 311 compared steps | PASS |
+| R15, R16 | API down; 4 × 2,000 HTTP calls | the page shows "API not reachable"; no call failed | cited |
+
+R11 is the one expectation that was wrong. When the held sample hides a jump in acceleration (3.96 m/s² on acc_y in
+m02125, 1.0 s before the fall), the 3 s chance at the next step drops from 0.461 to 0.299. No first-alarm time or
+warning before the fall changed in any of the 20 placements, but in 3 of them the CAUTION state differed at 1 to 8 steps
+(at most 0.16 s), and the chances are not as stable as we expected.
+
+**What this means for a robot integration:**
+- **Never send a missing sample as NaN.** The API is right to refuse it, but one refused sample leaves the robot without
+  a prediction for 2.08 s, and in our 10 falls that cost every IMMINENT warning (R10).
+- **Hold the last value for a short gap.** This is what the model saw in training: 5 % of samples dropped, last value
+  held (`train/data.py`, `corrupt`). Single samples and 0.1 s gaps lost no warning in our runs (R11, R12).
+- **Hand over after longer gaps.** From 0.5 s on, warnings were lost and false alarms appeared (R12). If more than 5
+  samples (0.1 s) in a row are missing, the client should mark the predictor as unavailable until 104 clean samples
+  have arrived, and leave the decision to the operator and the walking controller. This rule comes from the
+  measurements above; it has not been tested on a robot.
+- **Check the joint order once, at start-up.** A left-right swap of the front legs gives no warning and changes many
+  alarms (R9). A check while walking does not work: in 11 of the 30 correct runs, the mean front-left minus front-right
+  hip angle over 100 steps drops below zero, so a sign test would also warn on correct data. Standing still, the order
+  is easy to check: the hips read +0.1 rad on the left and −0.1 rad on the right at the start of all 30 runs.
+- **A restart of the API is safe** (R14). The client keeps the two alarm flags, so a new API instance continues
+  exactly where the old one stopped.
+
 ## Latency
 
 `scripts/measure_latency.py` times one `/predict/window` step three ways, on the same 2,100 windows
@@ -483,18 +531,25 @@ From serving/latency.txt ("after 1"; Apple M3 Pro laptop, 23 Nov 2026; the API c
 | HTTP `/predict/window` | 7.77 | 8.98 | 10.86 | 0 |
 
 A second run ("after 2") gave HTTP a median of 7.80 ms, a p99 of 9.44 ms and 0 calls over 20 ms.
+During the review on 23 Nov 2026, three shorter probes (50 warm-up calls, then 500 timed calls each,
+on windows from three runs) gave a median of 7.48 to 7.62 ms and a p99 of 8.97, 10.72 and 11.68 ms.
+One of those calls took 30.9 ms.
 
 **How to read this.** The 20 ms budget is met in-process: if the predictor ran on the robot itself, it
 would run in numpy without HTTP, and `window_step` takes about 4 ms. HTTP through Docker Desktop on a
-laptop is the demonstration setup. With `OPENBLAS_NUM_THREADS=1` its p99 is under 10 ms. The model
-alone takes about 2 ms here; `mujoco/speed_test.py` measured 2.94 ms on an Intel i7-14650HX with one
-thread.
+laptop is the demonstration setup. With `OPENBLAS_NUM_THREADS=1`, its median is about 7.5 to 7.8 ms
+and its p99 about 9 to 12 ms across runs, and an occasional single call still takes more than 20 ms.
+The model alone takes about 2 ms here; `mujoco/speed_test.py` measured 2.94 ms on an Intel i7-14650HX
+with one thread.
 
 **The OPENBLAS_NUM_THREADS experiment.** Without the setting, numpy in the container used several
 threads for these tiny matrices. Two runs gave an HTTP median of about 14.2 to 14.6 ms, a p99 of
 19.1 to 21.9 ms, and 12 to 29 of 2,000 calls over 20 ms. With the setting, two runs gave about 7.8 ms,
 a p99 of 9.0 to 9.4 ms, and no call over 20 ms. The rule to keep the setting was fixed before the
-runs. All four reports are in serving/latency.txt.
+runs. All four reports are in serving/latency.txt. `mujoco/speed_test.py` points the same way for the
+model alone on the Intel i7-14650HX: with all threads, paper/numbers/mujoco/speed_test_all.json gives
+a median of 9.28 ms and a p99 of 42.7 ms, against 2.94 ms and 3.45 ms with one thread
+(speed_test_1.json).
 
 Limits of these numbers: measured on a laptop, not on the Go2's onboard computer, with one client
 sending one request at a time. To measure again, start the API container and run

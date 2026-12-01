@@ -186,7 +186,7 @@ At startup the API loads the model (self-check and `cols` check), checks it agai
 **Measured on 23 Nov 2026:**
 - the container is healthy, with the port bound to `127.0.0.1:8000`;
 - it runs as user id 1000 (`app`);
-- `/app` holds only the 8 copied files;
+- `/app` holds only the copied files: 8 on 23 Nov, 10 since step 8 (checked 25 Nov 2026), 11 after batch B adds `serving/reliability.txt` (`COPY serving/`; not rechecked in a container). The two extra are `serving/README.md` and `serving/latency.txt`, which come in through `COPY serving/`. They are harmless: the API never reads them. Kept in the image (Rak, 25 Nov 2026);
 - Python 3.14.10 and numpy 2.3.5; `check_err` 2.2e-08;
 - the image is 329 MB.
 
@@ -315,6 +315,8 @@ That leaves about 1.6 ms for Docker's networking. So most of the earlier 7 ms ca
 
 **Reading the numbers:**
 - `speed_test_1.json` gives the model alone a median of 2.94 ms on an Intel i7-14650HX with 1 thread; here it is about 2.0 ms.
+- `speed_test_all.json` (same machine, all threads) gives the model alone a median of 9.28 ms and a p99 of 42.7 ms, against 2.94 ms and 3.45 ms with 1 thread. This supports `OPENBLAS_NUM_THREADS=1`.
+- The review (finding m7, `.scratch/review/REVIEW.md`, 23 Nov 2026) ran three shorter HTTP probes: 50 warm-up calls, then 500 timed calls each, on windows from m00162, m00005 and m00534 (`.scratch/review/latency_probe.py`). Median 7.48 to 7.62 ms; p99 8.97, 10.72 and 11.68 ms; one call took 30.9 ms. With the two "after" runs: HTTP median about 7.5 to 7.8 ms, p99 about 9 to 12 ms across runs, and an occasional single call above 20 ms.
 - If the predictor ran on the robot itself, it would run in-process (numpy only, no HTTP), so the `window_step` row (about 4 ms) is the relevant one there. The HTTP row is the cost of serving it over a network (Rak's note, also in `latency.txt`).
 - Step 8's README uses this framing (Rak, 23 Nov 2026): the 20 ms budget is met in-process (`window_step` about 4 ms), and HTTP through Docker Desktop on a laptop is the demonstration setup.
 
@@ -381,11 +383,11 @@ Three sources, each computed differently (read in the code):
 ## Code layout (new files only)
 
     CLAUDE.md, pyproject.toml (pytest settings only: pythonpath = ["src", ".", "mujoco"])
-    serving/__init__.py (empty), api.py, README.md, latency.txt
+    serving/__init__.py (empty), api.py, README.md, latency.txt, reliability.txt
     src/go2countdown/__init__.py, data.py (input checks), output.py (status, chances, countdown, summary)
     models/lstm21.npz
     ui/app.py
-    tests/test_api.py, test_data.py, test_window.py, test_reference.py, tests/data/*.npz, tests/data/runs.csv, tests/data/traces/*.csv
+    tests/test_api.py, test_data.py, test_window.py, test_reference.py, test_reliability.py, tests/data/*.npz, tests/data/runs.csv, tests/data/traces/*.csv
     scripts/make_test_fixtures.py, measure_latency.py, scripts/checks/*
     Dockerfile.api, Dockerfile.ui, docker-compose.yml, .dockerignore
     requirements-serving.txt, requirements-ui.txt, requirements-dev.txt
@@ -408,11 +410,26 @@ Three sources, each computed differently (read in the code):
   - `OPENBLAS_NUM_THREADS=1` in `Dockerfile.api`, kept by the two-runs-each rule (see Latency);
   - option 2 (smaller requests) skipped.
 - Step 8 (Rak, 23 Nov 2026):
-  - the README says the 20 ms budget is met in-process (`window_step` about 4 ms), and that HTTP through Docker Desktop on a laptop is the demonstration setup (p99 under 10 ms with `OPENBLAS_NUM_THREADS=1`);
+  - the README says the 20 ms budget is met in-process (`window_step` about 4 ms), and that HTTP through Docker Desktop on a laptop is the demonstration setup (with `OPENBLAS_NUM_THREADS=1`, median about 7.5 to 7.8 ms and p99 about 9 to 12 ms across runs; occasional single calls above 20 ms);
   - the model card leads with lstm21's MuJoCo numbers under the served rule (`mujoco_zero_shot.json`, index 0), then the fall-type split and the re-tuning experiment, each labelled with its method;
   - the re-tuning table includes the IMMINENT columns;
   - the root README section is a draft in `.scratch/root_readme_serving_section.md`, pasted by Rak.
+- Review fixes on `serving-fixes` (Rak, 25 Nov 2026):
+  - m7: `serving/README.md` gives the HTTP spread (median about 7.5 to 7.8 ms, p99 about 9 to 12 ms across runs, occasional single calls above 20 ms) in place of "p99 under 10 ms", and cites `speed_test_all.json` for `OPENBLAS_NUM_THREADS=1`.
+  - m8: both images rebuilt from the m7 commit 5566769 (committed 09:58:21), with a clean tree. The api image was created at 09:59:53 and the ui image at 10:01:06. Every file in them is byte-identical to HEAD (md5: 10 files in the api image, 37 in the ui image). Sizes are 329 MB and 939 MB, and both run as user id 1000. Then these all passed:
+    - `check_ui_pins.py`: 40 packages;
+    - `check_api_container.py`: 30 runs (24,304 steps), the largest chance difference 4.4e-16 to local and 5.0e-07 to Muche's traces, both rejections, 522 window calls for m00162;
+    - `check_ui_container.py`;
+    - `check_page.py` locally, with `--api-down`, and inside the ui container;
+    - pytest: 85 passed in 130 s, with the one starlette warning.
+- Batch B, reliability (Rak, 30 Nov 2026):
+  - the 16 expectations were written in the task file before any code existed, and the script prints them unchanged;
+  - "a lot" (R7) and "few" (R13) were given numbers before the first run;
+  - R13 imports `train.data.corrupt` unchanged; it uses numpy only; torch is imported only inside `WindowBatcher` (`train/data.py:193`), which only training uses;
+  - R11 is kept as DIFFERS: a held sample can move the chances by up to 0.161; no first-alarm time or warning changed, but the CAUTION state differed at 1 to 8 steps in 3 of the 20 placements;
+  - the R9 follow-up (a sign test on the front hips fails while walking) and the R11 step-by-step alarm comparison were added after the first run and say so;
+  - the client rules (no NaN; hold the last value for short gaps; hand over after 0.1 s; joint-order check at start-up) are in `serving/README.md`, Reliability. The hand-over rule is not tested on a robot.
 
 ## Open decisions (do not guess)
 
-- None at the end of step 8. Next, from the port plan's "Done when": Rak runs `claude_setup/reviewer_prompt.md` on the new repo.
+- None. The review is done (`.scratch/review/REVIEW.md`); fixes m7 and m8 are committed on `serving-fixes`.

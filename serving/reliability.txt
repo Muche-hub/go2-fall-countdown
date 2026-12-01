@@ -1,0 +1,287 @@
+Reliability checks: expected vs observed (model deploy/lstm21_s0)
+Date: 2026-11-30 12:40
+Git commit: fd3bda3
+Model: models/lstm21.npz, md5 42624dbb076dc2318a160e8432cd000d (GET /model)
+Python 3.14.8, numpy 2.3.5
+How: scripts/checks/check_reliability.py, in-process (FastAPI TestClient on serving/api.py, no Docker).
+
+The expected behaviour was written down on 30 Nov 2026, before this script existed, and is printed unchanged. PASS =
+matches the expectation; DIFFERS = does not match (recorded, not a failure of the script); MEASURED = the
+expectation was "to be measured"; CITED = shown by another check, cited here.
+Runs: the 30 MuJoCo runs in tests/data. Fall runs are sent only up to the fall (the steps with t < fall_time), as
+runs.csv was scored; healthy runs and faulty survivors are sent whole. A sample is one step: all 21 values. A
+first-alarm time changes when it moves or the alarm appears or disappears.
+
+====================================================================================================================
+
+R1  All 30 runs through `/predict/run`
+  Input:     the 30 runs in tests/data (falls up to the fall), POST /predict/run
+  Expected:  First CAUTION and IMMINENT times equal `tests/data/runs.csv` for 30 of 30 runs
+  Observed:  30 of 30 runs answered 200. 30 of 30 runs: first CAUTION and first IMMINENT time both equal runs.csv
+             (CAUTION in 21 runs, IMMINENT in 13).
+  Result:    PASS
+
+R2  Window protocol, step by step, all 30 runs
+  Input:     none (cited)
+  Expected:  Already proved by `tests/test_window.py` (21,334 calls). Cite it; do not rerun it in the script
+  Observed:  tests/test_window.py::test_window_step_by_step_matches_run asserts calls == 21334: output.window_step
+             called at every step from 99 on, in all 30 runs, with the flags it returned the step before, gives the
+             run's alarm states and status at every step. It is part of the pytest suite; not rerun here.
+  Result:    CITED
+
+R3  `rate_hz` 25
+  Input:     m00162 (570 steps, up to the fall) with rate_hz 25, POST /predict/run
+  Expected:  422, "rate_hz must be 50"
+  Observed:  rate_hz 25: answered 422: rate_hz must be 50 (the model was trained at 50 Hz), got 25.0
+  Result:    PASS
+
+R4  Extra field `joint_vel`
+  Input:     m00162 (570 steps) plus a joint_vel field (570 x 12 zeros), POST /predict/run
+  Expected:  422, lists the 4 sensor groups
+  Observed:  joint_vel added: answered 422: body.joint_vel: unknown field; the sensor groups are gyro, acc,
+             proj_grav, joint_pos
+  Result:    PASS
+
+R5  A label field `fall_time_s`
+  Input:     m00162 (570 steps) plus fall_time_s 11.4, POST /predict/run
+  Expected:  422 (the API is label-free)
+  Observed:  fall_time_s added: answered 422: body.fall_time_s: unknown field; the sensor groups are gyro, acc,
+             proj_grav, joint_pos
+  Result:    PASS
+
+R6  One NaN sample, sent as is
+  Input:     m00162 (570 steps), all 21 values of step 500 set to NaN, POST /predict/run
+  Expected:  422 that names the step
+  Observed:  NaN at step 500: answered 422: 'gyro' has a NaN or infinite value at step 500 (or a value too large for
+             float32)
+  Result:    PASS
+
+R7  Joint angles sent as offsets from the standing pose
+  Input:     the 30 runs with joint_pos minus the standing pose (STANDING, tests/test_api.py:18, from
+             mujoco/go2_mj.py:26), POST /predict/run
+  Expected:  200 with the calf warning; chances change a lot (measure how much on all 30 runs)
+  Judged by: "a lot" = the median over the 30 runs of the largest change of the 3 s chance is above 0.1 (set on 30
+             Nov 2026, before the first run).
+  Observed:  30 of 30 runs answered 200 with the calf warning.
+             Largest change of the 3 s chance in a run: median over the 30 runs 0.493, smallest 0.071, largest
+             0.974.
+             Largest change of the 1 s chance in a run: median over the 30 runs 0.368, smallest 0.009, largest
+             0.946.
+             First-alarm times changed: 34 of 60 (30 runs x 2 alarms), in 21 runs.
+             Changed: m00005 CAUTION 5.06 s -> none; m00162 CAUTION 5.44 s -> none; m00162 IMMINENT 11.32 s -> none;
+             m00534 CAUTION 7.16 s -> 9.04 s (+1.88 s); m00720 CAUTION 6.00 s -> none; m00834 CAUTION 6.14 s ->
+             none; m00834 IMMINENT 6.20 s -> none; m01285 CAUTION 6.08 s -> 6.62 s (+0.54 s); m01285 IMMINENT 6.46 s
+             -> none; m01332 CAUTION 6.66 s -> none; m01332 IMMINENT 8.76 s -> none; m01884 CAUTION 6.20 s -> none;
+             m01884 IMMINENT 6.34 s -> none; m01998 CAUTION 5.90 s -> 9.44 s (+3.54 s); m01998 IMMINENT 9.44 s ->
+             none; m02022 CAUTION 5.48 s -> none; m02028 CAUTION 4.54 s -> none; m02028 IMMINENT 5.78 s -> none;
+             m02094 CAUTION 6.42 s -> none; m02094 IMMINENT 6.50 s -> none; m02124 CAUTION 5.08 s -> 7.44 s (+2.36
+             s); m02124 IMMINENT 5.22 s -> none; m02125 CAUTION 6.12 s -> none; m02125 IMMINENT 6.32 s -> none;
+             m02226 CAUTION 6.02 s -> 7.48 s (+1.46 s); m02472 CAUTION 5.58 s -> none; m02478 CAUTION 7.96 s ->
+             none; m02503 CAUTION 6.32 s -> none; m02503 IMMINENT 12.36 s -> none; m02550 CAUTION 5.48 s -> none;
+             m02550 IMMINENT 6.40 s -> none; m02719 CAUTION 5.48 s -> none; m02748 CAUTION 4.44 s -> none; m02748
+             IMMINENT 5.54 s -> none.
+  Result:    PASS
+
+R8  `proj_grav` in m/s^2
+  Input:     the 30 runs with proj_grav multiplied by 9.81, POST /predict/run
+  Expected:  200 with the proj_grav warning; measure the change in chances
+  Observed:  30 of 30 runs answered 200 with the proj_grav warning.
+             Largest change of the 3 s chance in a run: median over the 30 runs 0.975, smallest 0.745, largest
+             0.998.
+             Largest change of the 1 s chance in a run: median over the 30 runs 0.981, smallest 0.799, largest
+             0.993.
+             First-alarm times changed: 60 of 60 (30 runs x 2 alarms), in 30 runs.
+             Changed: m00002 CAUTION none -> 2.06 s; m00002 IMMINENT none -> 2.22 s; m00004 CAUTION none -> 2.06 s;
+             m00004 IMMINENT none -> 2.06 s; m00005 CAUTION 5.06 s -> 2.06 s (-3.00 s); m00005 IMMINENT none -> 3.94
+             s; m00006 CAUTION none -> 2.06 s; m00006 IMMINENT none -> 2.06 s; m00012 CAUTION none -> 2.06 s; m00012
+             IMMINENT none -> 2.06 s; m00013 CAUTION none -> 2.06 s; m00013 IMMINENT none -> 2.06 s; m00015 CAUTION
+             none -> 2.06 s; m00015 IMMINENT none -> 3.62 s; m00025 CAUTION none -> 2.06 s; m00025 IMMINENT none ->
+             2.06 s; m00027 CAUTION none -> 2.06 s; m00027 IMMINENT none -> 2.06 s; m00034 CAUTION none -> 2.06 s;
+             m00034 IMMINENT none -> 2.12 s; m00162 CAUTION 5.44 s -> 2.06 s (-3.38 s); m00162 IMMINENT 11.32 s ->
+             2.64 s (-8.68 s); m00534 CAUTION 7.16 s -> 2.06 s (-5.10 s); m00534 IMMINENT none -> 2.06 s; m00720
+             CAUTION 6.00 s -> 2.06 s (-3.94 s); m00720 IMMINENT none -> 4.14 s; m00834 CAUTION 6.14 s -> 2.06 s
+             (-4.08 s); m00834 IMMINENT 6.20 s -> 2.06 s (-4.14 s); m01285 CAUTION 6.08 s -> 2.06 s (-4.02 s);
+             m01285 IMMINENT 6.46 s -> 2.06 s (-4.40 s); m01332 CAUTION 6.66 s -> 2.06 s (-4.60 s); m01332 IMMINENT
+             8.76 s -> 2.18 s (-6.58 s); m01884 CAUTION 6.20 s -> 2.06 s (-4.14 s); m01884 IMMINENT 6.34 s -> 2.06 s
+             (-4.28 s); m01998 CAUTION 5.90 s -> 2.06 s (-3.84 s); m01998 IMMINENT 9.44 s -> 2.06 s (-7.38 s);
+             m02022 CAUTION 5.48 s -> 2.06 s (-3.42 s); m02022 IMMINENT none -> 2.06 s; m02028 CAUTION 4.54 s ->
+             2.06 s (-2.48 s); m02028 IMMINENT 5.78 s -> 3.20 s (-2.58 s); m02094 CAUTION 6.42 s -> 2.64 s (-3.78
+             s); m02094 IMMINENT 6.50 s -> 3.20 s (-3.30 s); m02124 CAUTION 5.08 s -> 2.06 s (-3.02 s); m02124
+             IMMINENT 5.22 s -> 2.06 s (-3.16 s); m02125 CAUTION 6.12 s -> 2.06 s (-4.06 s); m02125 IMMINENT 6.32 s
+             -> 2.06 s (-4.26 s); m02226 CAUTION 6.02 s -> 2.06 s (-3.96 s); m02226 IMMINENT none -> 2.06 s; m02472
+             CAUTION 5.58 s -> 2.06 s (-3.52 s); m02472 IMMINENT none -> 2.06 s; m02478 CAUTION 7.96 s -> 2.06 s
+             (-5.90 s); m02478 IMMINENT none -> 6.24 s; m02503 CAUTION 6.32 s -> 2.06 s (-4.26 s); m02503 IMMINENT
+             12.36 s -> 2.06 s (-10.30 s); m02550 CAUTION 5.48 s -> 2.06 s (-3.42 s); m02550 IMMINENT 6.40 s -> 2.72
+             s (-3.68 s); m02719 CAUTION 5.48 s -> 2.06 s (-3.42 s); m02719 IMMINENT none -> 3.08 s; m02748 CAUTION
+             4.44 s -> 2.06 s (-2.38 s); m02748 IMMINENT 5.54 s -> 2.06 s (-3.48 s).
+  Result:    PASS
+
+R9  Front-left and front-right legs swapped (hip, thigh and calf)
+  Input:     the 30 runs with the front-left and front-right hip, thigh and calf columns of joint_pos swapped, POST
+             /predict/run
+  Expected:  200 and no warning: this cannot be detected. Measure how many first-alarm times change across the 30
+             runs
+  Observed:  30 of 30 runs answered 200 with no warning.
+             Largest change of the 3 s chance in a run: median over the 30 runs 0.302, smallest 0.052, largest
+             0.802.
+             Largest change of the 1 s chance in a run: median over the 30 runs 0.314, smallest 0.020, largest
+             0.857.
+             First-alarm times changed: 33 of 60 (30 runs x 2 alarms), in 23 runs.
+             Changed: m00002 CAUTION none -> 7.44 s; m00004 CAUTION none -> 10.76 s; m00005 CAUTION 5.06 s -> 4.04 s
+             (-1.02 s); m00013 CAUTION none -> 15.48 s; m00025 CAUTION none -> 14.52 s; m00034 CAUTION none -> 8.68
+             s; m00162 CAUTION 5.44 s -> 5.46 s (+0.02 s); m00162 IMMINENT 11.32 s -> 5.52 s (-5.80 s); m00534
+             CAUTION 7.16 s -> 7.28 s (+0.12 s); m00534 IMMINENT none -> 9.90 s; m00720 CAUTION 6.00 s -> 5.98 s
+             (-0.02 s); m00720 IMMINENT none -> 7.50 s; m00834 IMMINENT 6.20 s -> 6.18 s (-0.02 s); m01332 CAUTION
+             6.66 s -> 7.16 s (+0.50 s); m01332 IMMINENT 8.76 s -> 8.72 s (-0.04 s); m01884 CAUTION 6.20 s -> 6.22 s
+             (+0.02 s); m01998 CAUTION 5.90 s -> 6.10 s (+0.20 s); m01998 IMMINENT 9.44 s -> 9.34 s (-0.10 s);
+             m02022 CAUTION 5.48 s -> 5.98 s (+0.50 s); m02028 IMMINENT 5.78 s -> 5.82 s (+0.04 s); m02124 CAUTION
+             5.08 s -> 5.16 s (+0.08 s); m02124 IMMINENT 5.22 s -> 7.06 s (+1.84 s); m02125 CAUTION 6.12 s -> 6.10 s
+             (-0.02 s); m02226 CAUTION 6.02 s -> 6.00 s (-0.02 s); m02226 IMMINENT none -> 8.06 s; m02472 CAUTION
+             5.58 s -> 5.78 s (+0.20 s); m02503 CAUTION 6.32 s -> 2.68 s (-3.64 s); m02550 CAUTION 5.48 s -> 5.46 s
+             (-0.02 s); m02550 IMMINENT 6.40 s -> 5.86 s (-0.54 s); m02719 CAUTION 5.48 s -> 5.46 s (-0.02 s);
+             m02719 IMMINENT none -> 6.20 s; m02748 CAUTION 4.44 s -> 4.82 s (+0.38 s); m02748 IMMINENT 5.54 s ->
+             5.44 s (-0.10 s).
+  Note:      Follow-up, added 30 Nov 2026 after the first run: Rak checked whether the swap can be seen in the mean
+             FL_hip - FR_hip angle. Over every 100-step window of the 30 correct runs (falls up to the fall), the
+             front mean drops below 0 in 11 of 30 runs (lowest -0.229 rad); the rear mean (RL_hip - RR_hip) drops
+             below 0 in 0 runs (lowest +0.039 rad). So a sign test while walking would also warn on correct data. At
+             step 0 the hips equal the standing pose (+0.1, -0.1, +0.1, -0.1 rad) within 1e-6 in 30 of 30 runs.
+  Result:    PASS
+
+R10  Live stream, one sample missing, and the client sends it as NaN
+  Input:     the 10 falls (up to the fall); one sample (all 21 values) missing and sent as NaN at 1.0 s and at 2.0 s
+             before the fall
+  Expected:  Every window that contains it is refused: 104 calls in a row, 2.08 s with no prediction. Placed 1.0 s
+             and 2.0 s before each of the 10 falls, a warning that would first switch on inside the blackout arrives
+             only after the fall. Count the CAUTION and IMMINENT warnings lost
+  Observed:  20 placements (10 falls x 2). With the NaN at step s, the windows at steps s to s + 103 hold it and are
+             refused, so the client sees alarm states only up to step s - 1. The blackout lasts past the fall in 20
+             of 20 placements.
+             NaN 1.0 s before the fall, CAUTION: 10 of 10 falls warned without the NaN; 5 of those warnings lost
+             (m00162, m01285, m02125, m02503, m02719).
+             NaN 1.0 s before the fall, IMMINENT: 7 of 10 falls warned without the NaN; 7 of those warnings lost
+             (m00162, m01285, m01332, m01998, m02028, m02125, m02503).
+             NaN 2.0 s before the fall, CAUTION: 10 of 10 falls warned without the NaN; 6 of those warnings lost
+             (m00162, m01285, m02028, m02125, m02503, m02719).
+             NaN 2.0 s before the fall, IMMINENT: 7 of 10 falls warned without the NaN; 7 of those warnings lost
+             (m00162, m01285, m01332, m01998, m02028, m02125, m02503).
+  Note:      Computed from the clean /predict/run outputs, not with a window call per step.
+             tests/test_reliability.py::test_nan_sample_refused_for_104_window_calls proves on m00162 that the
+             window protocol refuses exactly the 104 calls whose window holds the NaN and answers again after them;
+             tests/test_window.py proves that the window protocol gives the run's alarm states. A warning = the
+             alarm on within the last 3 s before the fall (output.warning_time).
+  Result:    PASS
+
+R11  Same position, but the client holds the last value instead (as in training: `train/data.py` line 79, `drop`,
+     last value held)
+  Input:     the same 20 placements; the client sends the sample before instead (all 21 values held), POST
+             /predict/run
+  Expected:  No refusal. A single held sample changes the chances by less than 0.01 and no first-alarm time
+  Observed:  20 of 20 placements answered 200.
+             Largest change of the 1 s or 3 s chance: 0.16142 (m02125, chance_3s, sample 1.0 s before the fall).
+             First-alarm times changed: 0.
+  Note:      Follow-up, added 30 Nov 2026 after the first run: the alarm states of the placements compared step by
+             step with the clean runs. CAUTION differed at 1 to 8 steps in 3 placements (m01998 2.0 s: 1 step;
+             m02226 1.0 s: 8 steps; m02719 1.0 s: 8 steps); IMMINENT differed in 0 placements. Warnings before the
+             fall changed: 0 of 40 (20 placements x 2 alarms). The largest chance change (m02125, sample 1.0 s
+             before the fall) is in the 3 s chance at step 302 (the held step is 301): 0.461 without the held
+             sample, 0.299 with it. The held sample hides a jump of 3.96 m/s^2 in acc_y, the largest change of the
+             21 values between step 300 and step 301.
+  Result:    DIFFERS
+
+R12  Gaps of 5, 25 and 50 steps (0.1, 0.5 and 1.0 s) held, ending at the fall for falls and in the middle of the run
+     for the others
+  Input:     the 30 runs; each step of the gap holds the last value before it. Falls (up to the fall): the gap is
+             the last steps before the fall. Other runs: the gap is centred on the middle step
+  Expected:  Unknown, to be measured. This finds the longest gap that hold-last-value covers without changing any
+             alarm. Report, per gap length: first-alarm times changed, warnings lost before a fall, and new false
+             alarms on healthy runs and faulty survivors
+  Observed:  Gap 5 steps (0.1 s): 30 of 30 answered 200. First-alarm times changed: 2 of 60, largest shift 0.16 s
+             (m02124 CAUTION 5.08 s -> 4.92 s (-0.16 s); m02124 IMMINENT 5.22 s -> 5.20 s (-0.02 s)). Warnings lost
+             before a fall (of 10): CAUTION 0, IMMINENT 0. New false alarms on the 20 runs that did not fall: runs
+             newly alarmed CAUTION 0, IMMINENT 0; extra switch-ons CAUTION 1, IMMINENT 0. Runs with any alarm state
+             changed at any step: 4 (m00834, m02022, m02124, m02472).
+             Gap 25 steps (0.5 s): 30 of 30 answered 200. First-alarm times changed: 11 of 60, largest shift 3.44 s
+             (m00025 CAUTION none -> 10.12 s; m00034 CAUTION none -> 10.26 s; m00162 IMMINENT 11.32 s -> none;
+             m00534 IMMINENT none -> 9.74 s; m01332 IMMINENT 8.76 s -> none; m01998 IMMINENT 9.44 s -> none; m02022
+             IMMINENT none -> 10.38 s; m02028 IMMINENT 5.78 s -> none; m02124 CAUTION 5.08 s -> 5.22 s (+0.14 s);
+             m02124 IMMINENT 5.22 s -> 8.66 s (+3.44 s); m02503 IMMINENT 12.36 s -> none). Warnings lost before a
+             fall (of 10): CAUTION 1 (m00162), IMMINENT 5 (m00162, m01332, m01998, m02028, m02503). New false alarms
+             on the 20 runs that did not fall: runs newly alarmed CAUTION 2, IMMINENT 1; extra switch-ons CAUTION 5,
+             IMMINENT 3. Runs with any alarm state changed at any step: 18 (m00005, m00025, m00034, m00162, m00534,
+             m00834, m01332, m01884, m01998, m02022, m02028, m02124, m02226, m02472, m02503, m02550, m02719,
+             m02748).
+             Gap 50 steps (1.0 s): 30 of 30 answered 200. First-alarm times changed: 20 of 60, largest shift 0.54 s
+             (m00006 CAUTION none -> 9.84 s; m00013 CAUTION none -> 9.70 s; m00013 IMMINENT none -> 9.76 s; m00015
+             CAUTION none -> 10.20 s; m00027 CAUTION none -> 9.98 s; m00034 CAUTION none -> 9.74 s; m00034 IMMINENT
+             none -> 10.10 s; m00162 IMMINENT 11.32 s -> none; m00534 IMMINENT none -> 9.58 s; m01285 CAUTION 6.08 s
+             -> 5.74 s (-0.34 s); m01285 IMMINENT 6.46 s -> 5.92 s (-0.54 s); m01332 IMMINENT 8.76 s -> none; m01998
+             IMMINENT 9.44 s -> none; m02028 IMMINENT 5.78 s -> none; m02124 CAUTION 5.08 s -> 5.50 s (+0.42 s);
+             m02124 IMMINENT 5.22 s -> 5.54 s (+0.32 s); m02125 CAUTION 6.12 s -> 6.14 s (+0.02 s); m02125 IMMINENT
+             6.32 s -> none; m02503 IMMINENT 12.36 s -> 12.08 s (-0.28 s); m02719 CAUTION 5.48 s -> 5.62 s (+0.14
+             s)). Warnings lost before a fall (of 10): CAUTION 0, IMMINENT 5 (m00162, m01332, m01998, m02028,
+             m02125). New false alarms on the 20 runs that did not fall: runs newly alarmed CAUTION 5, IMMINENT 2;
+             extra switch-ons CAUTION 8, IMMINENT 3. Runs with any alarm state changed at any step: 23 (m00006,
+             m00013, m00015, m00027, m00034, m00162, m00534, m00720, m00834, m01285, m01332, m01884, m01998, m02022,
+             m02028, m02124, m02125, m02226, m02472, m02503, m02550, m02719, m02748).
+             Longest gap with no first-alarm time changed, no warning lost and no new false alarm: none of the three
+             gap lengths. Longest gap with no alarm state changed at any step of any run: none of the three gap
+             lengths.
+  Note:      Computed from /predict/run outputs, not with a window call per step (held values are valid inputs, so
+             nothing is refused; tests/test_window.py proves that the window protocol gives the run's alarm states).
+             A warning = the alarm on within the last 3 s before the fall.
+  Result:    MEASURED
+
+R13  Random drops of 5 % of samples, last value held, all 30 runs, seed 0 (the rate used in training)
+  Input:     the 30 runs (falls up to the fall), stacked in runs.csv order; train/data.py corrupt with {'drop':
+             0.05} and seed 0 (one generator through the runs, as in training), the model's own signal names; POST
+             /predict/run
+  Expected:  First-alarm times change in few runs; measure how many, and by how much
+  Judged by: "few" = at most 5 of the 30 runs have a first CAUTION or IMMINENT time that moves by more than 0.1 s (5
+             steps, the alarm's hold time); an alarm that appears or disappears counts as a move (set on 30 Nov
+             2026, before the first run).
+  Observed:  Samples held: 1171 of 23794 (4.9 %), 10 to 64 per run. 30 of 30 runs answered 200.
+             First-alarm times changed: 3 of 60, in 2 runs; largest shift 5.80 s.
+             Every change: m00162 CAUTION 5.44 s -> 5.46 s (+0.02 s); m00162 IMMINENT 11.32 s -> 5.52 s (-5.80 s);
+             m02550 CAUTION 5.48 s -> 5.34 s (-0.14 s).
+             Runs with a first CAUTION or IMMINENT time moved by more than 0.1 s, or appearing or disappearing: 2
+             (m00162, m02550).
+  Result:    PASS
+
+R14  The API restarts in the middle of a run: the window protocol for m00162 runs on one app instance up to the
+     middle, then on a newly created one
+  Input:     m00162 (all 621 steps), window protocol with the flags fed back; on one instance, and with a restart
+             before step 310
+  Expected:  Identical outputs at every step to a single instance, because the client keeps the flags and the API
+             keeps no state
+  Observed:  Instance A: 522 window calls (steps 99 to 620). Restart: api.py loaded again (model, self-check, new
+             app); new app and model objects: True. Instance B from step 310, with the flags A returned at step 309:
+             {'caution_on': True, 'imminent_on': False}.
+             833 of 833 calls answered 200. Steps compared: 311; steps with any output different (status, chances,
+             countdown, flags, warnings): 0.
+  Note:      The first half of the restart pass is the same calls on the same instance A, so it is not repeated.
+  Result:    PASS
+
+R15  The API is down while the page is used
+  Input:     none (cited)
+  Expected:  The page shows "API not reachable". Already proved by `scripts/checks/check_page.py --api-down`; cite
+             it
+  Observed:  scripts/checks/check_page.py --api-down runs the page with API_URL pointing at a port where nothing
+             listens and asserts exactly one error starting with "API not reachable at" (check_api_down, line 193).
+             Passed on 23 Nov 2026 and in the rerun of 25 Nov 2026 (CLAUDE.md, Page checks and review fix m8). Not
+             rerun here: it needs Streamlit's AppTest.
+  Result:    CITED
+
+R16  Repeated use over HTTP
+  Input:     none (cited)
+  Expected:  2,000 timed calls with none failed (`serving/latency.txt`). Cite it
+  Observed:  serving/latency.txt holds 4 reports, each 2,000 timed HTTP calls after 100 warm-up calls, one after
+             another on one connection to the api container. scripts/measure_latency.py stops without writing a
+             report on any answer but 200 (http_call), so none of the 4 x 2,100 calls failed. HTTP rows (median,
+             p99, max, over 20 ms, over 1 s): 14.20 21.89 80.71 29 0 | 14.64 19.11 43.29 12 0 | 7.77 8.98 10.86 0 0
+             | 7.80 9.44 11.26 0 0.
+  Result:    CITED
+
+====================================================================================================================
+Results: PASS 11, DIFFERS 1, MEASURED 1, CITED 3
+Run time: 69 s

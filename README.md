@@ -16,6 +16,72 @@ The "countdown" (a time to fall) is a rough extra: it exists only when the 3 s c
 reliably only in the last ≈ 0.5 s before a fall. Everything is **simulation only** (Isaac Lab, MuJoCo); there is no
 real-robot data yet.
 
+## The problem and who it is for
+
+A legged robot like the Go2 usually reacts to a fall only once balance is already lost: the walking controller tries
+to recover, and if it cannot, the robot goes down. Falls damage motors and legs, interrupt work, and a robot walking near
+people should not fall without warning. Our goal is to warn *before* balance is lost, early enough for the robot or its
+operator to do something about it.
+
+**How it is handled today.** The operator judges the risk by eye: the Go2 manual tells users to slow the robot down on
+slippery ground so it does not slip and fall [1]. After a fall, the controller only protects the robot: Unitree's manual
+for its larger B1 robot says the controller switches into a self-protection state [2], and the operator then makes the
+robot stand up from the remote. A university lab that runs a Go2 notes that its automatic recovery does not always work
+[3]. At the DARPA (Defense Advanced Research Projects Agency) Robotics Challenge most humanoid robots fell, and none of
+the two-legged ones that fell got back up on their own [4]. How often a Go2 falls in normal use is not well documented.
+A mature controller can go a whole competition without falling (four ANYmal robots in the DARPA Subterranean Challenge
+final [5]), and in a 2026 study that ran 392 motions five times each on a real Go2 on a flat floor, 3.3 % of the trials
+ended in a fall or a manual rescue [6]. Published work treats falls as unavoidable under unknown disturbances [7];
+disturbances and faults are what our simulated episodes contain.
+
+- **Who would use it.** The robot's own control stack, which acts on the alarms, and the team running a Go2 or a similar
+  quadruped on slippery, rough or unfamiliar ground, which supervises it. CAUTION goes off too often for a person to keep
+  responding to, and IMMINENT comes too late for a person to react, so the alarms are meant for the robot (see
+  [What counts as success](#what-counts-as-success)). The predictor sits on top of any walking controller: it only reads
+  the robot's sensors and changes nothing in the controller.
+- **Why not a simple rule.** A tilt-angle rule is the obvious alternative, and we test it as a baseline. It warns of
+  most falls, but late: at the CAUTION level it warns 46.8 % of falls at least 1 s ahead, against 66.2 % for the LSTM,
+  and its IMMINENT warnings come a median of 0.10 s before the fall, against 0.40 s. Looking at how the motion develops
+  over the last 2 s, not only at the current tilt, is what gives the extra time. This matches earlier work on a humanoid
+  robot, where learned fall predictors gave both fewer false alarms and more warning time than hand-written rules [8].
+- **A possible use: switching to a safer policy.** Dr. Hussein Hussein (Department of Mechanical Engineering, AUB)
+  suggested using the alarm to switch the robot's walking policy: when the chance of a fall passes the CAUTION threshold,
+  the robot switches to a safer, more conservative policy, and goes back to the normal one once the risk drops. A
+  similar idea has been published: predicting slips from the robot's own sensors and switching to a more careful gait
+  [9]. CAUTION already suits this, since it only switches off when the chance falls below 70 % of its threshold, so the
+  robot would not flip between policies, and in the Isaac test a healthy robot spends 0.35 % of its time with CAUTION
+  on. We have not trained a safer policy. A simple form of the switch was tested in MuJoCo (the reflex test): when
+  CAUTION turns on, the robot stands still, keeps standing while the alarm is on, and walks again 1 s after it switches
+  off. This prevented 13.6 % of falls (95 % CI (confidence interval) 10.1 – 18.1 %) and made 5.9 % of the robots that
+  would have stayed up fall. Even a perfect warning 1 s ahead only prevented 30.5 % with this simple behaviour, so a
+  trained safer policy is the natural next step.
+
+## What counts as success
+
+The predictor is worth using if a reaction triggered by its alarms prevents clearly more falls than it causes, and if
+it rarely alarms a robot that would have stayed up. The table turns this into conditions that can be checked in the
+result files.
+
+| Condition | Why it matters | Served model, Isaac locked test | Served model, MuJoCo |
+|---|---|---|---|
+| IMMINENT alarms at most 2 % of healthy runs | a reflex on a healthy robot costs a stop, or even a fall | 0.0 % (met) | 0.0 % (met) |
+| IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met) | 23.1 % (not met) |
+| CAUTION warns more than half of the falls at least 0.5 s ahead | in the reflex test, bracing with a perfect warning 0.5 s ahead prevents about as many falls as 1 s ahead (28.3 % and 26.9 %), so 0.5 s is enough for that reaction | 90.8 % (met) | not computed with the served rule |
+| An alarm-triggered reflex prevents more falls than it causes | this is the outcome a user cares about | not run | 53 prevented, 21 caused, p < 0.001 (met) |
+
+The first two rows are the IMMINENT budget written into the code before the locked test was opened (`IMM_HEALTHY_MAX`
+and `IMM_SURV_MAX` in `train/evaluate.py` at tag `final-val`). The last two were written down at the end of the
+project from the reflex test, so they are checks, not targets fixed in advance. Sources:
+- Isaac: the model card in [`serving/README.md`](serving/README.md);
+- MuJoCo: `paper/numbers/mujoco/mujoco_zero_shot.json` (index 0);
+- reflex test: `paper/numbers/reflex/`.
+
+**Who acts on the alarm.** A person needs about 0.7 s to react to a signal they expect and about 1.5 s to a surprise
+[10], longer than IMMINENT's median warning of 0.38 s. Process-plant alarm guidelines treat about 12 alarms per hour as
+the most an operator can handle over time [11], and CAUTION gives 29.4 false alarms per healthy hour. So both alarms
+are meant for the robot's control stack; the operator supervises and decides which reactions are wired to them. The
+two guidelines come from driving and process plants, not robots, so we use them only as rough limits.
+
 ## Which model is which
 
 | Name | Inputs | Seeds | Used for |
@@ -115,6 +181,99 @@ The locked test set (seed 3001) was never used for training or tuning.
 - The sensor-ablation results on the test set already existed when the 21-input model was designed, so that design
   choice may have been informed by them. The validation-set ablation is in the local `results/` folder.
 - No further scoring on the locked set is planned; any new run would be reported as post hoc.
+- For lstm21, the MuJoCo zero-shot test is a first look: the model and its thresholds were fixed on Isaac data before the
+  MuJoCo test was set up (lstm21's code is commit 301ce0f, 19 Nov; the MuJoCo recorder and the frozen scoring script,
+  tag `mujoco-frozen`, came that evening), and nothing in the served model was tuned on MuJoCo data.
+
+## Real-world constraint
+
+Our constraint is the gap between simulation and the real robot, together with the cost of false alarms and the 20 ms
+time budget of a 50 Hz control loop. We have no real-robot data yet, so the sim-to-real gap itself is not measured.
+What we measured instead:
+
+- **Shift to a new simulator.** The models were trained in Isaac Lab and tested in MuJoCo with nothing retrained or
+  re-tuned. Ranking quality barely moves (AUROC at 1 s: 0.955 → 0.940 for lstm33), but the alarms degrade: IMMINENT
+  warns 69 % of falls instead of 93 %, and the served model's CAUTION alarms 26.4 % of healthy runs instead of 12.0 %.
+  Re-tuning the thresholds on about 100 healthy walks recovers much of the false-alarm rate, which gives a concrete
+  plan for the real robot (see Responsible use). Testing in a second simulator is the usual step before a real robot:
+  Unitree's own training pipeline goes Train, Play, Sim2Sim (MuJoCo), Sim2Real [12], and Humanoid-Gym checks policies
+  the same way, from Isaac Gym to MuJoCo [13]. It is still not the real robot.
+- **False-alarm cost.** The alarm results in the Highlights and Baselines tables are given with their cost: healthy runs
+  alarmed, false alarms per healthy hour, and faulty robots that stayed up. In the reflex test the cost is counted in
+  falls caused.
+- **Latency.** On a laptop, one model step takes about 4 ms when the model runs inside the program. A full HTTP call to
+  the API in Docker takes a median of 7.5 – 7.8 ms and a p99 of 9 – 12 ms across runs, after limiting numpy to one
+  thread (two 2,000-call runs in [`serving/latency.txt`](serving/latency.txt); the shorter probes are listed in the
+  latency section of [`serving/README.md`](serving/README.md#latency)). It has not been timed on the Go2's own computer.
+- **Where the system stays useful.** From these trade-offs, it is useful:
+  - as a warning layer on a supervised Go2 at 50 Hz;
+  - with the model running on the robot (about 4 ms per step, measured on a laptop) or over a local network
+    (HTTP p99 9 – 12 ms on a laptop, inside the 20 ms step);
+  - with CAUTION wired to gentle actions only;
+  - on a new robot or floor only after the thresholds are re-tuned in shadow mode.
+
+  It is not enough on its own for heavy loads, where most falls are sinking falls, or anywhere the alarm would be the
+  only protection.
+
+## Responsible use
+
+The predictor is a warning layer for a robot that is already supervised, not a safety system on its own. Everything
+below comes from simulation.
+
+A fall can damage the robot and its surroundings and injure operators and bystanders, as Boston Dynamics warns for its
+own quadruped [14]. These are the people a missed fall affects; a false alarm mostly affects the operator and the work
+the robot is doing.
+
+- **Distribution shift.** The model was trained in Isaac Lab only. In a simulator it never saw (MuJoCo), the served
+  model's CAUTION alarm goes off in 26.4 % of healthy runs instead of 12.0 %, and IMMINENT warns 68.1 % of falls
+  instead of 91.3 %. A real Go2 will differ more than MuJoCo does. Before trusting the alarms on a new robot or floor,
+  run the model in shadow mode (predictions only, no actions) and re-tune the two thresholds on about 100 healthy walks.
+  In MuJoCo this brought CAUTION's false alarms from 38 % to about 16 % (measured with a coarser alarm check,
+  `paper/numbers/mujoco/threshold_retune_lstm21.json`).
+- **Missed falls.** "Sinking" falls, where the legs give way and the trunk drops, are the weak spot: the served model's
+  IMMINENT warns 36.5 % of them, against 96.8 % of tipping falls. A heavy load should not be left to the alarm.
+- **False alarms and what they trigger.** CAUTION alarms 12.0 % of healthy runs (29.4 false alarms per healthy hour).
+  In the closed-loop test, a reflex triggered by the alarms prevents 53 falls but causes 21 in robots that would have
+  stayed up, and bracing at every CAUTION causes more falls (72) than it prevents (62). So CAUTION should trigger
+  gentle actions such as slowing down, not aggressive ones. Many false alarms also teach people to respond slower or to
+  ignore alarms (the "cry-wolf" effect [15]), so CAUTION should not be used as an alarm that a person has to respond to.
+  The web page shows it so a run can be inspected, not to call an operator.
+- **Wrong inputs.** The model expects 21 sensor values in a fixed order and fixed units. Joint angles sent as offsets,
+  or gravity in m/s², produce a warning, and a rate other than 50 Hz is rejected. Joints in the wrong order cannot be
+  detected while walking: with the front legs swapped left and right, no warning appears and 33 of 60 first-alarm times
+  change in our 30 test runs. So the order should be checked once at start-up, with the robot standing, where it is
+  easy to see ([serving/README.md](serving/README.md#reliability)).
+- **Missing sensor samples.** A missing sample sent as NaN is refused, which leaves the robot without a prediction for
+  2.08 s; in our 10 test falls that lost every IMMINENT warning. Holding the last value, as in training, lost no warning
+  for gaps up to 0.1 s, but from 0.5 s on warnings were lost, so longer gaps should be handed over to the operator. The
+  full record is `serving/reliability.txt` (see [serving/README.md](serving/README.md#reliability)).
+- **Human oversight.** An operator stays responsible for stopping the robot. Each alarm comes with its chance of a
+  fall, so the operator can see how sure the model is.
+
+## Recommendation
+
+- **Use it** as a warning layer on a Go2 that is already supervised, at 50 Hz, after re-tuning the two thresholds in
+  shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action such as
+  stopping or slowing down, and keep stronger reactions for IMMINENT.
+- **Keep the current practice** (the operator's judgement and recovery after a fall) for heavy loads, where most falls
+  are sinking falls and IMMINENT warns only 36.5 % of them, and on a new robot or floor until the re-tuning is done.
+- **Withdraw the recommendation** if, after re-tuning on the real robot, IMMINENT alarms more than 2 % of healthy walks,
+  or if the reaction wired to the alarms causes as many falls as it prevents. These are the conditions in
+  [What counts as success](#what-counts-as-success).
+
+**How we got to "gentle actions only".** The first version of the reflex test (commit 63d2b25) tried two reactions at
+CAUTION:
+- **Bracing** (a wide, slightly crouched stance) prevented 62 falls but made 72 robots fall that would have stayed up.
+- **Stopping** was much safer (5.9 % of those robots fell) but prevented fewer falls (13.6 %).
+
+As a follow-up (commit 6b248a4) we combined them: stop at CAUTION, and brace only if IMMINENT also turns on. On the same
+600 paired episodes, the combined reflex:
+- prevented 53 falls and caused 21 (p < 0.001 against no reflex);
+- prevented more falls than stopping alone: 23 episodes were saved only by the combined reflex and 8 only by stopping
+  (p = 0.011).
+
+This is why the recommendation keeps CAUTION for gentle actions. Sources:
+`paper/numbers/reflex/reflex_lstm21_summary.txt` and `reflex_lstm21_mcnemar.txt`.
 
 ## Serving: API and web page
 
@@ -236,14 +395,33 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
       The constraints we can report today are latency, false-alarm cost and sim-to-sim shift.
 - [ ] Paper
 
+## References
+
+1. Unitree Robotics. *Go2 User Manual* (2023). https://www.manualslib.com/manual/3351578/Unitree-Go2.html?page=2
+2. Unitree Robotics. *B1 User Manual*, "Self-protection after falling down". https://manualslib.com/manual/2912283/Unitree-B1.html?page=33
+3. NExT Lab, University of Melbourne. Robot Dog (Unitree Go2): advanced operations. https://ms-kb.msd.unimelb.edu.au/next-lab/robotics/robotic-dog/advanced-operations
+4. C. G. Atkeson et al. What happened at the DARPA Robotics Challenge finals. In *The DARPA Robotics Challenge Finals: Humanoid Robots to the Rescue*, Springer Tracts in Advanced Robotics 121, 2018.
+5. M. Tranzatto et al. Team CERBERUS wins the DARPA Subterranean Challenge: technical overview and lessons learned. arXiv:2207.04914, 2022.
+6. Unleashing infinite motion: scaling expressive quadrupedal motion via generative video priors. arXiv:2606.28237, 2026.
+7. H. Sun, J. Yang, Y. Jia, C. Zhang, X. Yu, C. Wang. Fall prediction, control, and recovery of quadruped robots. *ISA Transactions* 151:86–102, 2024. doi:10.1016/j.isatra.2024.05.039
+8. S. Kalyanakrishnan, A. Goswami. Predicting falls of a humanoid robot through machine learning. *AAAI* 2010. doi:10.1609/aaai.v24i2.18815
+9. S. Dey et al. PrePARE: predictive proprioception for agile failure event detection in robotic exploration of extreme terrains. *IROS* 2022. arXiv:2208.00322
+10. M. Green. "How long does it take to stop?" Methodological analysis of driver perception-brake times. *Transportation Human Factors* 2(3):195–216, 2000.
+11. EEMUA 191, ANSI/ISA-18.2 and IEC 62682 (alarm management), as summarised in "Alarm management by the numbers", *Chemical Engineering*. https://www.chemengonline.com/alarm-management-numbers/
+12. Unitree Robotics. unitree_rl_gym (Train, Play, Sim2Sim, Sim2Real). https://github.com/unitreerobotics/unitree_rl_gym
+13. X. Gu, Y.-J. Wang, J. Chen. Humanoid-Gym: reinforcement learning for humanoid robot with zero-shot sim2real transfer. arXiv:2404.05695, 2024.
+14. Boston Dynamics. *Spot User Guide*, release 2.0, safety section. https://www.generationrobots.com/media/spot-boston-dynamics/spot-user-guide-r2.0-va.pdf
+15. J. P. Bliss, R. D. Gilson, J. E. Deaton. Human probability matching behaviour in response to alarms of varying reliability. *Ergonomics* 38(11):2300–2312, 1995.
+
 ## Who did what
 
 | Part | Muche Abere Workie | Rakan Bou Hatoum Hamadeh |
 |---|---|---|
 | Data recording (Isaac Lab, MuJoCo), labels, survival model, training, baselines | ✔ | |
 | Statistics, sensor studies, MuJoCo sim-to-sim, reflex test, figures and tables | ✔ | |
-| Serving layer: API, web page, Docker, tests, model card, latency | | ✔ |
+| Serving layer: API, web page, Docker, tests, model card, latency, reliability record | | ✔ |
 | Independent review of the repository and README numbers | | ✔ |
+| Problem and intended use, what counts as success, real-world constraint, responsible use, recommendation, references (README) | | ✔ |
 | README and report | ✔ (research) | ✔ (serving) |
 
 Each author answers questions about their own half and has read the other's.

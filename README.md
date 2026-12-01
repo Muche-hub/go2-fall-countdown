@@ -350,6 +350,8 @@ go2-fall-countdown/
 ├── paper/                   everything the paper uses
 │   ├── figures/                v2/ current figures and LaTeX table; the first set (v1) is in archive/paper_figures_v1/
 │   └── numbers/                result summaries: isaac/ mujoco/ studies/ reflex/
+├── docs/                    result write-ups (matched alarm, plain classifier), effort, review log, sources, policy_switch/
+├── prereg/                  study plans and hashes of the study files (*.sha256)
 ├── archive/old_project/     reference copies from the earlier fall-prediction project
 ├── serving/                 5. API (FastAPI), model card, latency
 ├── src/go2countdown/        serving: input checks and output logic

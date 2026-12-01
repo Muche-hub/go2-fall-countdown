@@ -38,23 +38,28 @@ disturbances and faults are what our simulated episodes contain.
   quadruped on slippery, rough or unfamiliar ground, which supervises it. CAUTION goes off too often for a person to keep
   responding to, and IMMINENT comes too late for a person to react, so the alarms are meant for the robot (see
   [What counts as success](#what-counts-as-success)). The predictor sits on top of any walking controller: it only reads
-  the robot's sensors and changes nothing in the controller.
+  the robot's sensors and changes nothing in the controller. Dr. Hussein Hussein (Department of Mechanical Engineering,
+  AUB) pointed out a possible benefit: the predictor judges the risk from the robot's own body sensors alone, so warning
+  of a fall does not depend on a camera or a scan of the terrain. It cannot replace them for planning where to step,
+  because it sees how the robot is already moving, not the ground ahead.
 - **Why not a simple rule.** A tilt-angle rule is the obvious alternative, and we test it as a baseline. It warns of
   most falls, but late: at the CAUTION level it warns 46.8 % of falls at least 1 s ahead, against 66.2 % for the LSTM,
   and its IMMINENT warnings come a median of 0.10 s before the fall, against 0.40 s. Looking at how the motion develops
   over the last 2 s, not only at the current tilt, is what gives the extra time. This matches earlier work on a humanoid
   robot, where learned fall predictors gave both fewer false alarms and more warning time than hand-written rules [8].
-- **A possible use: switching to a safer policy.** Dr. Hussein Hussein (Department of Mechanical Engineering, AUB)
-  suggested using the alarm to switch the robot's walking policy: when the chance of a fall passes the CAUTION threshold,
-  the robot switches to a safer, more conservative policy, and goes back to the normal one once the risk drops. A
-  similar idea has been published: predicting slips from the robot's own sensors and switching to a more careful gait
-  [9]. CAUTION already suits this, since it only switches off when the chance falls below 70 % of its threshold, so the
-  robot would not flip between policies, and in the Isaac test a healthy robot spends 0.35 % of its time with CAUTION
-  on. We have not trained a safer policy. A simple form of the switch was tested in MuJoCo (the reflex test): when
-  CAUTION turns on, the robot stands still, keeps standing while the alarm is on, and walks again 1 s after it switches
-  off. This prevented 13.6 % of falls (95 % CI (confidence interval) 10.1 – 18.1 %) and made 5.9 % of the robots that
-  would have stayed up fall. Even a perfect warning 1 s ahead only prevented 30.5 % with this simple behaviour, so a
-  trained safer policy is the natural next step.
+- **Switching to a safer policy, tested.** Dr. Hussein suggested
+  using the alarm to switch the robot's walking policy: when the chance of a fall passes the CAUTION threshold, the
+  robot switches to a safer, more conservative policy, and goes back to the normal one once the risk drops. A similar
+  idea has been published: predicting slips from the robot's own sensors and switching to a more careful gait [9]. We
+  built and tested it in MuJoCo ([docs/policy_switch/README.md](docs/policy_switch/README.md)): at CAUTION a safe
+  policy, fine-tuned in Isaac Lab (`isaac/safe_policy/`), takes over and the robot stands still, and at IMMINENT it
+  also crouches. In the main test, planned before it was run (300 new runs, 138 falls), keeping the safe policy on
+  prevented 46.4 % of the falls (95 % CI (confidence interval) 38.3 – 54.7 %) and made 6.8 % of the robots that would
+  have stayed up fall: 64 falls prevented against 11 caused. The hand-made stop-and-brace reflex prevented 15.2 %. With
+  a temporary motor delay instead of a lasting fault, the version that walks again 3 s after the alarm ends prevented
+  90.6 % of the falls, and no healthy robot fell. The cost: 28.6 % of healthy robots got a CAUTION alarm and stood
+  still for the rest of the run. Standing still, the robot cannot tell when a fault is over, so walking again on its
+  own is still an open problem.
 
 ## What counts as success
 
@@ -67,14 +72,18 @@ result files.
 | IMMINENT alarms at most 2 % of healthy runs | a reflex on a healthy robot costs a stop, or even a fall | 0.0 % (met) | 0.0 % (met) |
 | IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met) | 23.1 % (not met) |
 | CAUTION warns more than half of the falls at least 0.5 s ahead | in the reflex test, bracing with a perfect warning 0.5 s ahead prevents about as many falls as 1 s ahead (28.3 % and 26.9 %), so 0.5 s is enough for that reaction | 90.8 % (met) | not computed with the served rule |
-| An alarm-triggered reflex prevents more falls than it causes | this is the outcome a user cares about | not run | 53 prevented, 21 caused, p < 0.001 (met) |
+| An alarm-triggered reaction prevents more falls than it causes | this is the outcome a user cares about | not run | combined reflex: 53 prevented, 21 caused, p < 0.001; safe-policy switch: 64 prevented, 11 caused, p < 0.001 (met) |
 
 The first two rows are the IMMINENT budget written into the code before the locked test was opened (`IMM_HEALTHY_MAX`
-and `IMM_SURV_MAX` in `train/evaluate.py` at tag `final-val`). The last two were written down at the end of the
-project from the reflex test, so they are checks, not targets fixed in advance. Sources:
+and `IMM_SURV_MAX` in `train/evaluate.py` at tag `final-val`). The third was written down at the end of the project
+from the reflex test, so it is a check, not a target fixed in advance. The last one was also fixed in advance for the
+policy-switch test: its plan (`prereg/PREREG_final_9303.md`, tests A and B) is dated 29 Nov, before that test was run,
+but it was only committed on 1 Dec, in the same pull request as the results, so git cannot show that it was written
+before the run. Sources:
 - Isaac: the model card in [`serving/README.md`](serving/README.md);
 - MuJoCo: `paper/numbers/mujoco/mujoco_zero_shot.json` (index 0);
-- reflex test: `paper/numbers/reflex/`.
+- reflex test: `paper/numbers/reflex/`;
+- policy switch: `docs/policy_switch/paper_compact/tables_ours.tex`, Table I.
 
 **Who acts on the alarm.** A person needs about 0.7 s to react to a signal they expect and about 1.5 s to a surprise
 [10], longer than IMMINENT's median warning of 0.38 s. Process-plant alarm guidelines treat about 12 alarms per hour as
@@ -119,7 +128,9 @@ Every alarm number comes with its cost in the same cell. Source files are in `pa
 
 Locked Isaac test, 5 seeds, mean. Every model's alarm thresholds are its own, chosen on validation (CAUTION: max F1;
 IMMINENT: most falls caught with ≤ 2 % healthy and ≤ 20 % faulty-survivor alarms), so the realised costs differ. A
-comparison at one common false-alarm rate has not been run (see [Status](#status)). Source: `paper/numbers/isaac/final_test.csv`, `stats_test.json`.
+comparison at the same false-alarm rate (2, 5 and 10 % of healthy runs, thresholds set on validation, post hoc) is in
+`docs/MATCHED_ALARM_RESULT.md`: LSTM and TCN are about equal and both warn earlier than logistic regression and the
+tilt rule. Source: `paper/numbers/isaac/final_test.csv`, `stats_test.json`.
 
 | Model | AUROC 1 s | C-index | CAUTION: healthy alarmed | CAUTION: false alarms / h | IMMINENT: falls warned | MuJoCo: AUROC 1 s | MuJoCo: healthy alarmed (CAUTION) |
 |---|---|---|---|---|---|---|---|
@@ -168,6 +179,12 @@ All choices were made on the validation split (`paper/numbers/isaac/summary.csv`
   do healthy false alarms (4.0 % at 0.5 s, 6.5 % at 2 s), while AUROC at 3 s favours longer ones (0.867, 0.875, 0.888,
   0.893). Validation losses of different windows are not strictly comparable. We use 2 s.
   We chose 2 s because it gains 0.013 AUROC at 3 s over 1 s (0.875 to 0.888), while 4 s adds only 0.005 more (0.893) at twice the sequence length and compute per step.
+- **Why the LSTM and not the TCN.** The LSTM was fixed as the main model on validation before the TCN was trained; the
+  TCN is a baseline added afterwards. The two are tied on AUROC in every training condition we tested. At the same
+  false-alarm rate, the TCN warns slightly earlier (66.3 % vs 62.7 % of falls warned at least 1 s ahead at a 5 %
+  budget) but also alarms more faulty robots that stay up (91.3 % vs 83.9 %), and in MuJoCo the LSTM has a slightly
+  higher average precision (by 0.007 to 0.009 at 1 to 3 s). So we keep the LSTM and do not claim it is better. The
+  matched comparison is post hoc: `docs/MATCHED_ALARM_RESULT.md`.
 - **Baselines.** Logistic regression has one configuration (no sweep); MLP and TCN widths were swept on validation.
 
 ### Locked test set: what "locked" means here
@@ -205,11 +222,13 @@ What we measured instead:
   the API in Docker takes a median of 7.5 – 7.8 ms and a p99 of 9 – 12 ms across runs, after limiting numpy to one
   thread (two 2,000-call runs in [`serving/latency.txt`](serving/latency.txt); the shorter probes are listed in the
   latency section of [`serving/README.md`](serving/README.md#latency)). It has not been timed on the Go2's own computer.
+  In the policy-switch study, delaying the switch by 100 ms barely changed the falls prevented (52 % to 51 %), while
+  500 ms lowered it to 43 % (exploratory; `docs/policy_switch/HANDOFF.md`), so the 20 ms step leaves a wide margin.
 - **Where the system stays useful.** From these trade-offs, it is useful:
   - as a warning layer on a supervised Go2 at 50 Hz;
   - with the model running on the robot (about 4 ms per step, measured on a laptop) or over a local network
     (HTTP p99 9 – 12 ms on a laptop, inside the 20 ms step);
-  - with CAUTION wired to gentle actions only;
+  - with CAUTION wired to a gentle action, such as the safe policy, switched within about 100 ms;
   - on a new robot or floor only after the thresholds are re-tuned in shadow mode.
 
   It is not enough on its own for heavy loads, where most falls are sinking falls, or anywhere the alarm would be the
@@ -238,6 +257,9 @@ the robot is doing.
   gentle actions such as slowing down, not aggressive ones. Many false alarms also teach people to respond slower or to
   ignore alarms (the "cry-wolf" effect [15]), so CAUTION should not be used as an alarm that a person has to respond to.
   The web page shows it so a run can be inspected, not to call an operator.
+  With the safe-policy switch, a false alarm stops the robot: in the main test 28.6 % of healthy robots stood still
+  for the rest of the run. Letting the robot walk again 3 s after the alarm ended prevented only 20.3 % of the falls
+  instead of 46.4 % (exploratory), because many faults were still there.
 - **Wrong inputs.** The model expects 21 sensor values in a fixed order and fixed units. Joint angles sent as offsets,
   or gravity in m/s², produce a warning, and a rate other than 50 Hz is rejected. Joints in the wrong order cannot be
   detected while walking: with the front legs swapped left and right, no warning appears and 33 of 60 first-alarm times
@@ -253,8 +275,8 @@ the robot is doing.
 ## Recommendation
 
 - **Use it** as a warning layer on a Go2 that is already supervised, at 50 Hz, after re-tuning the two thresholds in
-  shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action such as
-  stopping or slowing down, and keep stronger reactions for IMMINENT.
+  shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action, such as
+  switching to the safe policy and standing still, and keep stronger reactions, such as the crouch, for IMMINENT.
 - **Keep the current practice** (the operator's judgement and recovery after a fall) for heavy loads, where most falls
   are sinking falls and IMMINENT warns only 36.5 % of them, and on a new robot or floor until the re-tuning is done.
 - **Withdraw the recommendation** if, after re-tuning on the real robot, IMMINENT alarms more than 2 % of healthy walks,
@@ -272,8 +294,14 @@ As a follow-up (commit 6b248a4) we combined them: stop at CAUTION, and brace onl
 - prevented more falls than stopping alone: 23 episodes were saved only by the combined reflex and 8 only by stopping
   (p = 0.011).
 
+The second follow-up replaced the hand-made reaction with a trained one, as Dr. Hussein had suggested: a safe policy
+fine-tuned in Isaac Lab (`isaac/safe_policy/`). A first rule that let the robot walk again 1 s after the alarm did not
+beat the hand-made reflex (seed 9302), so the final design keeps the safe policy on. Tested once on a new seed, with a
+plan written before the run, it prevented 64 falls and caused 11, and it saved more falls than the combined reflex
+(48 episodes saved only by the switch, 5 only by the reflex; p < 0.001).
+
 This is why the recommendation keeps CAUTION for gentle actions. Sources:
-`paper/numbers/reflex/reflex_lstm21_summary.txt` and `reflex_lstm21_mcnemar.txt`.
+`paper/numbers/reflex/reflex_lstm21_summary.txt`, `reflex_lstm21_mcnemar.txt` and `docs/policy_switch/README.md`.
 
 ## Serving: API and web page
 
@@ -390,7 +418,6 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 - [x] MuJoCo zero-shot sim-to-sim, fall-type analysis, training on both simulators
 - [x] Warning time, CPU speed, alarm-triggered reflex
 - [x] Serving layer: API, web page, Docker, tests, model card
-- [ ] Baseline comparison at one common false-alarm rate (set on validation)
 - [ ] Real-robot test (shadow mode first, then safe pushes, slips and falls). **Not measured:** sim-to-real shift.
       The constraints we can report today are latency, false-alarm cost and sim-to-sim shift.
 - [ ] Paper

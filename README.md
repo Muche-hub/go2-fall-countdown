@@ -163,10 +163,13 @@ How to read it:
 2. **Labels.** For every 20-ms step: 30 boxes of 0.1 s, `1` = falls in this box, `0` = watched, no fall,
    `skip` = unknown (after the fall or after the recording ends: censoring).
 3. **Model.** 2-layer LSTM (64 units; 60,574 weights for lstm33, 57,502 for lstm21) reads the last 2 s (100 steps) and
-   outputs 30 hazards; trained with masked binary cross-entropy (= the survival log-likelihood), dropout 0.3,
-   weight decay 1e-3 and sensor-noise augmentation. `P(fall within k boxes) = 1 − ∏(1 − h_j)`.
+   outputs 30 hazards; trained with masked binary cross-entropy (= the survival log-likelihood of a discrete-time
+   survival output, with censored rows masked [16]), dropout 0.3, weight decay 1e-3 and sensor-noise augmentation.
+   `P(fall within k boxes) = 1 − ∏(1 − h_j)`.
 4. **Alarm.** CAUTION threshold = max-F1 on validation; IMMINENT threshold = most falls caught with ≤ 2 % healthy
-   and ≤ 20 % faulty-survivor alarms on validation; on after 0.1 s, off below 0.7 × threshold.
+   and ≤ 20 % faulty-survivor alarms on validation; on after 0.1 s, off below 0.7 × threshold. Two levels rather than
+   one: in a study of alarms for people, a warning stage plus an alarm stage led to fewer wrong decisions than one
+   yes/no alarm, mainly through fewer false alarms [17].
 5. **Evaluation.** Locked test, 5 seeds, episode-level bootstrap 95 % CIs, paired significance tests; then the
    same frozen models in a **second physics engine (MuJoCo)**; then a closed-loop reflex test.
 
@@ -195,7 +198,10 @@ All choices were made on the validation split (`paper/numbers/isaac/summary.csv`
 
 ### Locked test set: what "locked" means here
 
-The locked test set (seed 3001) was never used for training or tuning.
+The locked test set (seed 3001) was never used for training or tuning. Leakage between training and test data, for
+example test data used in model selection or train and test data that are not independent, affected at least 294
+papers across 17 fields [18]. So the data are split by whole episodes (`train/prepare.py`, line 11), the test set is a
+separate recording, and every reuse of it is listed below.
 - The **main LSTM and logistic regression were scored once**, at the git tag `locked-test-done`, with every choice
   (thresholds, hyper-parameters) fixed on validation first (tag `final-val`).
 - **Every other model was trained afterwards and scored on the same set**: MLP, TCN, tilt rule, the sensor ablation,
@@ -203,7 +209,8 @@ The locked test set (seed 3001) was never used for training or tuning.
   lstm21. Their choices were made on validation only, but their test numbers are **not first looks**.
 - The sensor-ablation results on the test set already existed when the 21-input model was designed, so that design
   choice may have been informed by them. The validation-set ablation is in the local `results/` folder.
-- No further scoring on the locked set is planned; any new run would be reported as post hoc.
+- Two later runs scored it again, both reported as post hoc: the matched false-alarm comparison
+  (`docs/MATCHED_ALARM_RESULT.md`) and the plain classifier (`docs/PLAIN_CLASSIFIER_RESULT.md`).
 - For lstm21, the MuJoCo zero-shot test is a first look: the model and its thresholds were fixed on Isaac data before the
   MuJoCo test was set up (lstm21's code is commit 301ce0f, 19 Nov; the MuJoCo recorder and the frozen scoring script,
   tag `mujoco-frozen`, came that evening), and nothing in the served model was tuned on MuJoCo data.
@@ -445,6 +452,9 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 13. X. Gu, Y.-J. Wang, J. Chen. Humanoid-Gym: reinforcement learning for humanoid robot with zero-shot sim2real transfer. arXiv:2404.05695, 2024.
 14. Boston Dynamics. *Spot User Guide*, release 2.0, safety section. https://www.generationrobots.com/media/spot-boston-dynamics/spot-user-guide-r2.0-va.pdf
 15. J. P. Bliss, R. D. Gilson, J. E. Deaton. Human probability matching behaviour in response to alarms of varying reliability. *Ergonomics* 38(11):2300–2312, 1995.
+16. M. F. Gensheimer, B. Narasimhan. A scalable discrete-time survival model for neural networks. *PeerJ* 7:e6257, 2019. doi:10.7717/peerj.6257
+17. R. Wiczorek, D. Manzey, A. Zirk. Benefits of decision-support by likelihood versus binary alarm systems: does the number of stages make a difference? *Proceedings of the Human Factors and Ergonomics Society Annual Meeting* 58(1):380–384, 2014.
+18. S. Kapoor, A. Narayanan. Leakage and the reproducibility crisis in machine-learning-based science. *Patterns* 4(9):100804, 2023. doi:10.1016/j.patter.2023.100804
 
 ## Who did what
 

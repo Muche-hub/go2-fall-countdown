@@ -400,22 +400,55 @@ def compose(left, right, L, Rt, t, fonts, ser=None, k=0, n_total=1, thr=(0.5, 0.
         draw_timeline(dr, PANEL_W, HEAD + PANEL_H, ser[1], min(k, len(ser[1]["act"]) - 1), n_total, thr, fonts)
     dr.line([PANEL_W, 0, PANEL_W, H], fill=(209, 213, 219), width=3)
     yf = HEAD + PANEL_H + TL_H + 12
-    dr.text((24, yf), f"t = {t:5.1f} s     {L['fault']}", fill=COLORS["muted"], font=fonts["mid"])
+    dr.text((24, yf), L["fault"] if L["fault"].startswith("t =") else f"t = {t:5.1f} s     {L['fault']}",
+            fill=COLORS["muted"], font=fonts["mid"])
     dr.text((PANEL_W + 24, yf), CAPTION["text"] or "same robot, same terrain, same fault; only the switch differs",
             fill=COLORS["ink"] if CAPTION["text"] else COLORS["muted"], font=fonts["mid"] if CAPTION["text"] else fonts["small"])
     return np.asarray(img)
 
 
-def make_video(R, S, SC, item, design_cond, label, out, fps=25, look="real"):
+VIS = {}                        # filled by make_video: share of frames in which the robot was in clear view
+
+
+def occluded(sc):
+    """True if terrain (a stair edge, a slope crest) blocks the line from the camera to the robot's trunk in the frame just
+    drawn; False if clear; None if it could not be checked.  Needs the sc.frame() call to have run (data is forwarded)."""
+    try:
+        import mujoco
+        cam = sc.cam
+        az, el = np.radians(cam.azimuth), np.radians(cam.elevation)
+        fwd = np.array([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)])
+        pos = np.asarray(cam.lookat, float) - cam.distance * fwd
+        vec = sc.d.xpos[sc.base] - pos
+        dist = float(np.linalg.norm(vec))
+        gid = np.zeros(1, dtype=np.int32)
+        hit = mujoco.mj_ray(sc.m, sc.d, pos, vec / dist, None, 1, -1, gid)
+        if hit < 0 or hit >= dist - 0.05:
+            return False
+        b = sc.m.geom_bodyid[gid[0]]
+        return bool(sc.m.body_rootid[b] != sc.m.body_rootid[sc.base])
+    except Exception:
+        return None
+
+
+def make_video(R, S, SC, item, design_cond, label, out, fps=25, look="real", band_factory=None, cam=None):
     import demo_video as DV
     DV.IMG_W, DV.IMG_H = PANEL_W, PANEL_H
     r0, log0, st0, sim = run_logged(R, S, SC, item, None)
     r1, log1, st1, _ = run_logged(R, S, SC, item, design_cond)
     sc0, sc1 = DV.Scene3D(sim, look), DV.Scene3D(sim, look)
+    if cam:                                             # (distance, elevation) : a wider, higher view for stairs and slopes
+        sc0.cam.distance = sc1.cam.distance = cam[0]
+        sc0.cam.elevation = sc1.cam.elevation = cam[1]
+    elev0 = sc0.cam.elevation
+    vis_n = vis_bad = 0
     fonts = {"big": _font(34, True), "mid": _font(24), "small": _font(18), "tiny": _font(15)}
     fault = item[2][0] if item[2] else ""
     n = max(len(log0), len(log1))
     W, H = 2 * PANEL_W, PANEL_H + HEAD + TL_H + FOOT
+    band = band_factory(r0, r1, log0, log1, st0, st1, (R.PRED.caution_thr, R.PRED.imminent_thr)) if band_factory else None
+    if band:
+        H += band.h
     ff = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                            "-r", str(fps), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
                            "-preset", "veryfast", out], stdin=subprocess.PIPE)
@@ -437,19 +470,32 @@ def make_video(R, S, SC, item, design_cond, label, out, fps=25, look="real"):
         alarm0 = "IMMINENT alarm (nothing is done)" if s0["imminent"] else "CAUTION alarm (nothing is done)" if s0["caution"] else "walking normally"
         pill0 = (("IMMINENT", COLORS["imminent"]) if s0["imminent"] else ("CAUTION", COLORS["caution"]) if s0["caution"]
                  else ("SAFE", COLORS["safe"]))
-        L = {"line": alarm0, "col": ring_of(s0).replace("safe", "walk"), "fault": fault_text(log1[k1], fault), "pill": pill0,
+        L = {"line": alarm0, "col": ring_of(s0).replace("safe", "walk"), "fault": (band.foot(k) if band is not None and hasattr(band, "foot") else fault_text(log1[k1], fault)), "pill": pill0,
              "banner": (f"FELL at {fall0 * R.g.DT:.1f} s", "fell") if fall0 is not None and k >= fall0 else None}
         pill1 = (("IMMINENT", COLORS["imminent"]) if s1["imminent"] else ("CAUTION", COLORS["caution"]) if s1["caution"]
                  else ("SAFE", COLORS["safe"]))
         Rt = {"line": line1, "col": col1, "pill": pill1,
               "banner": ((f"FELL at {fall1 * R.g.DT:.1f} s", "fell") if fall1 is not None and k >= fall1 else
                          ("NO FALL", "ok") if fall0 is not None and k >= fall0 and fall1 is None else None)}
-        last = compose(left, right, L, Rt, k * R.g.DT, fonts, ser, k, n, thr).tobytes()
+        img = compose(left, right, L, Rt, k * R.g.DT, fonts, ser, k, n, thr)
+        if band:
+            img = np.vstack([img, band.image(k, k0, k1)])
+        last = img.tobytes()
         ff.stdin.write(last)
+        o0, o1 = occluded(sc0), occluded(sc1)           # camera rises when terrain hides the robot, settles back after
+        if o0 is not None and o1 is not None:
+            vis_n += 1
+            if o0 or o1:
+                vis_bad += 1
+                sc0.cam.elevation = sc1.cam.elevation = max(sc0.cam.elevation - 4.0, -60.0)
+            else:
+                sc0.cam.elevation = sc1.cam.elevation = min(sc0.cam.elevation + 1.0, elev0)
     for _ in range(int(HOLD_S * fps)):                 # hold the last picture so a short episode (early fall) is readable
         ff.stdin.write(last)
     ff.stdin.close()
     ff.wait()
+    VIS.clear()
+    VIS.update(frames=vis_n, hidden=vis_bad, hidden_pct=(100.0 * vis_bad / vis_n if vis_n else None))
     return r0, r1
 
 

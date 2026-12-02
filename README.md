@@ -111,17 +111,24 @@ result files.
 | IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met) | 23.1 % (not met) |
 | CAUTION warns more than half of the falls at least 0.5 s ahead | in the reflex test, bracing with a perfect warning 0.5 s ahead prevents about as many falls as 1 s ahead (28.3 % and 26.9 %), so 0.5 s is enough for that reaction | 90.8 % (met) | not computed with the served rule |
 | An alarm-triggered reaction prevents more falls than it causes | this is the outcome a user cares about | not run | combined reflex: 53 prevented, 21 caused, p < 0.001; safe-policy switch: 64 prevented, 11 caused, p < 0.001 (met) |
+| The reaction wired to CAUTION prevents at least as many falls as the healthy robots it stops for the rest of the run | on a supervised robot a false stop costs a restart by the operator, a fall costs damage and a restart; so if the switch prevents at least as many falls as healthy robots it stops, it is worth using even when a stop is counted as costly as a fall | not run | safe-policy switch: 64 falls prevented, at most 46 healthy robots stopped (28.6 %) (met) |
 
 The first two rows are the IMMINENT budget written into the code before the locked test was opened (`IMM_HEALTHY_MAX`
 and `IMM_SURV_MAX` in `train/evaluate.py` at tag `final-val`). The third was written down at the end of the project
-from the reflex test, so it is a check, not a target fixed in advance. The last one was also fixed in advance for the
+from the reflex test, so it is a check, not a target fixed in advance. The fourth was also fixed in advance for the
 policy-switch test: its plan (`prereg/PREREG_final_9303.md`, tests A and B) is dated 29 Nov, before that test was run,
 but it was only committed on 1 Dec, in the same pull request as the results, so git cannot show that it was written
-before the run. Sources:
+before the run. The fifth was written on 2 Dec, after the results, so it is a check, not a target fixed in advance, as
+for the third. It counts healthy robots only: a faulty robot that would have stayed up still has a fault, so stopping
+it for a check is not clearly a cost. Counting all 162 robots that would have stayed up, 72 were stopped (44.4 %),
+more than the 64 falls prevented, so the condition is not met on that count. The number of healthy robots in the test
+is not in a result file, but they are all among those 162, so at most 46 were stopped (28.6 % of 162). Sources:
 - Isaac: the model card in [`serving/README.md`](serving/README.md);
 - MuJoCo: `paper/numbers/mujoco/mujoco_zero_shot.json` (index 0);
 - reflex test: `paper/numbers/reflex/`;
-- policy switch: `docs/policy_switch/paper_compact/tables_ours.tex`, Table I.
+- policy switch: `docs/policy_switch/paper_compact/tables_ours.tex`, Table I;
+- stand-still row: `docs/policy_switch/paper_compact/tables_ours.tex`, Table I (64 prevented, the 162 robots that
+  stayed up, 28.6 % in the footnote) and `docs/policy_switch/REVIEW_RESPONSE.md` (44.4 % of the 162).
 
 **Who acts on the alarm.** A person needs about 0.7 s to react to a signal they expect and about 1.5 s to a surprise
 [10], longer than IMMINENT's median warning of 0.38 s. Process-plant alarm guidelines treat about 12 alarms per hour as
@@ -328,11 +335,16 @@ the robot is doing.
 - **Use it** as a warning layer on a Go2 that is already supervised, at 50 Hz, after re-tuning the two thresholds in
   shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action, such as
   switching to the safe policy and standing still, and keep stronger reactions, such as the crouch, for IMMINENT.
+  The stop is only worth it where a stop is cheap, as on a supervised robot: in the main test it stopped at most 46
+  healthy robots (28.6 %) for the rest of the run, against 64 falls prevented, which meets the stand-still condition;
+  counting faulty robots too, it stopped 72 of the 162 robots that would have stayed up.
 - **Keep the current practice** (the operator's judgement and recovery after a fall) for heavy loads, where most falls
   are sinking falls and IMMINENT warns only 36.5 % of them, and on a new robot or floor until the re-tuning is done.
-- **Withdraw the recommendation** if, after re-tuning on the real robot, IMMINENT alarms more than 2 % of healthy walks,
-  or if the reaction wired to the alarms causes as many falls as it prevents. These are the conditions in
-  [What counts as success](#what-counts-as-success).
+- **Withdraw the recommendation** if, after re-tuning on the real robot, IMMINENT alarms more than 2 % of healthy walks
+  or more than 20 % of faulty robots that stay up, or if the reaction wired to the alarms causes as many falls as it
+  prevents. These are the conditions in [What counts as success](#what-counts-as-success). The 20 % budget already
+  fails in MuJoCo before re-tuning (23.1 %), and in the re-tuning experiment, which uses a coarser alarm check, the
+  share rose from 29.0 % to 31.6 % (`paper/numbers/mujoco/threshold_retune_lstm21.json`), so this condition may fail.
 
 **How we got to "gentle actions only".** The first version of the reflex test (commit 63d2b25) tried two reactions at
 CAUTION:

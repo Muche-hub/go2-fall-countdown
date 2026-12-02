@@ -12,7 +12,7 @@ What it does, per file:
   3. runs the model every 20 ms (needs 2 s of history) and the two alarms with the FROZEN thresholds,
   4. cuts the run into 20 s pieces, like the 20 s simulated episodes, and reports:
      share of 20 s pieces with a CAUTION / IMMINENT alarm, alarm onsets per hour, and
-     the thresholds that WOULD give 2 %, 5 %, 10 % and 12.6 % alarmed pieces (for shadow-mode re-tuning; preliminary).
+     the thresholds that WOULD give 2 %, 5 %, 10 % and 12 % alarmed pieces (for shadow-mode re-tuning; preliminary).
   5. input check: how far each real signal's mean is from the training mean (in training standard deviations).
      Large values (|z| > 2) mean the robot looks different from the training data, so alarms may be unreliable.
 
@@ -125,10 +125,10 @@ def main():
     if P:
         pc = np.mean([p["caution"] for p in pieces]); pi = np.mean([p["imminent"] for p in pieces])
         rep.append(f"20 s pieces: {P}; with a CAUTION alarm {100 * pc:.1f}%, with an IMMINENT alarm {100 * pi:.1f}%")
-        rep.append("  (simulation, deployed model: CAUTION 12.6% of healthy Isaac runs, 22.1% in MuJoCo; IMMINENT 0% in Isaac)")
+        rep.append("  (simulation, served model lstm21 seed 0: CAUTION 12.0% of healthy Isaac runs, 26.4% in MuJoCo; IMMINENT 0.0% in both)")
         m3 = np.array([p["max3"] for p in pieces]); m1 = np.array([p["max1"] for p in pieces])
         rep.append("thresholds that would give this share of alarmed 20 s pieces (PRELIMINARY, needs about 100 pieces):")
-        for share in (0.02, 0.05, 0.10, 0.126):
+        for share in (0.02, 0.05, 0.10, 0.12):
             rep.append(f"  {100 * share:5.1f}%:  CAUTION {np.quantile(m3, 1 - share):.3f}   IMMINENT {np.quantile(m1, 1 - share):.3f}")
     if allX:
         X = np.concatenate(allX)[:, pred.cols]

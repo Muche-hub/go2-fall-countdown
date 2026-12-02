@@ -18,8 +18,8 @@ about it, in MuJoCo, without retraining the predictor or the walking policy. No 
 ## Main results (all simulation; Wilson 95% CI; paired McNemar exact tests)
 | Test | Seed | Result |
 |---|---|---|
-| Main test, faults that never go away (pre-declared) | 9303, 300 episodes, 138 falls | Ours, never walks again prevents **46.4% [38.3, 54.7]** (43.5% strict); causes 6.8% new falls; 64 prevented vs 11 caused, p = 3e-10; vs stop + brace 48 vs 5, p = 7e-10 |
-| Temporary motor delay (pre-declared) | 9304, 360 + 40 healthy | Ours: falls 340 to 32, **90.6% [87.0, 93.3]** prevented, success 83.1% (pre-declared reference) / 90.0% (corrected reference); healthy robots 0 falls |
+| Main test, faults that never go away (written before the run; plan dated 29 Nov, committed 1 Dec) | 9303, 300 episodes, 138 falls | Ours, never walks again prevents **46.4% [38.3, 54.7]** (43.5% strict); causes 6.8% new falls; 64 prevented vs 11 caused, p = 3e-10; vs stop + brace 48 vs 5, p = 7e-10 |
+| Temporary motor delay (written before the run; plan dated 29 Nov, committed 1 Dec) | 9304, 360 + 40 healthy | Ours: falls 340 to 32, **90.6% [87.0, 93.3]** prevented, success 83.1% (the plan's reference) / 90.0% (corrected reference); healthy robots 0 falls |
 | Wider preventability map (exploratory) | 9411, 1290 episodes | falls 573 to 397, tip-overs 348 to 145; short pushes the robot would survive become soft sit-downs (82 vs 37 falls in "robot copes" boxes) |
 
 Everything else (warning lead, switch delay, cautious return, weak pushes) is exploratory and labelled so.

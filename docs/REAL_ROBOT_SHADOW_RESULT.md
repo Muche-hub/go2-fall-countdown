@@ -1,6 +1,6 @@
 # Real Go2 shadow-mode false-alarm check (2 Dec 2026, preliminary)
 
-Exploratory, post hoc, one session. Not part of the pre-declared analyses.
+Exploratory, post hoc, one session. Not part of the plans written before the runs.
 
 ## What was done
 - Walking policy 15998 ran on a real Unitree Go2 through unitree_rl_lab's `go2_ctrl` (setup in
@@ -31,8 +31,10 @@ Exploratory, post hoc, one session. Not part of the pre-declared analyses.
 The training and test episodes use one constant forward command per episode (`isaac/record_countdown.py`:
 vx 0.25-0.6 m/s, `rel_standing_envs = 0`). Starts and stops are outside the training data, so the monitor reads
 them as risk. MuJoCo reproduces the real-robot rate with the same driving pattern, so the cause is the command
-pattern, not the real hardware. The real robot is somewhat harsher (CAUTION on 12-21 % of the time vs 6-9 %,
-and IMMINENT alarms that MuJoCo does not show); the remote changes speed less cleanly than the scripted schedule.
+pattern, not the real hardware. The real robot is somewhat harsher (CAUTION on 3.7-21.2 % of the time in the four
+scored files vs 6-9 %, and IMMINENT alarms that MuJoCo does not show); the remote changes speed less cleanly than the
+scripted schedule. The range is from `shadow_report.txt`: stand01 3.7 %, flat01 14.1 %, flat02 21.2 %, turn01 11.6 %.
+An earlier version of this note gave 12-21 %, which left out stand01.
 
 ## Limits
 - One session, 18 min; only 30 s of truly steady walking, in short stretches (about 1.5 s each).

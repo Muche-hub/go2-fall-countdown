@@ -15,7 +15,9 @@ over, and the model and its outputs changed.
 The model runs in plain numpy (`mujoco/np_predictor.py`), so serving it needs no PyTorch and no GPU.
 The API reports chances and alarms. It does not decide what the robot should do.
 
-Everything here was trained and measured in simulation only, in Isaac Lab and in MuJoCo. The
+Everything here was trained and measured in simulation, in Isaac Lab and in MuJoCo. The only
+real-robot data is one exploratory shadow session that checks false alarms only
+([docs/REAL_ROBOT_SHADOW_RESULT.md](../docs/REAL_ROBOT_SHADOW_RESULT.md)). The
 [model card](#model-card-lstm21) says what the numbers mean and where they come from.
 
 ## Files
@@ -287,7 +289,7 @@ All numbers in this card are lstm21's own: run `deploy/lstm21_s0`, the model tha
 | File | `models/lstm21.npz`, md5 `42624dbb076dc2318a160e8432cd000d` |
 | Inputs | 21 values at 50 Hz: gyro (3), acc (3), proj_grav (3), joint_pos (12); window 100 steps (2 s) |
 | Network | 2 LSTM layers with 64 hidden units, then a linear layer to 30 outputs |
-| Parameters | 57,502 (the PyTorch count). `mujoco/speed_test.py` reports 56,990 for the same model because `np_predictor.py` adds the two bias vectors of each LSTM layer together. |
+| Parameters | 57,502 (the PyTorch count, `n_params` in `numbers/lstm21_s0/config.json`). `mujoco/speed_test.py` reports 56,990 for the same model because `np_predictor.py` adds the two bias vectors of each LSTM layer together. |
 | Output | 30 danger rates, one per 0.1 s. The chance of a fall within k x 0.1 s is 1 minus the product of (1 - rate) over the first k rates. |
 | CAUTION | chance within 3 s >= 0.208; threshold with the best F1 for "fall within 3 s" on Isaac validation runs |
 | IMMINENT | chance within 1 s >= 0.5; chosen on Isaac validation runs within budgets of at most 2% of healthy runs and 20% of faulty runs that stayed up |
@@ -303,8 +305,9 @@ simulation.
 
 ### Results on the Isaac locked test set
 
-From `metrics/report_test.txt`, section 6 (Muche's handoff): 2,816 Isaac Lab runs, simulation only,
-with the alarm rule that is served.
+From [`numbers/lstm21_s0/report_test.txt`](numbers/lstm21_s0/report_test.txt), section 6 (copied from Muche's
+handoff; see [`numbers/lstm21_s0/README.md`](numbers/lstm21_s0/README.md)): 2,816 Isaac Lab runs, simulation only,
+with the alarm rule that is served. The thresholds are in `numbers/lstm21_s0/operating.json`.
 
 | | CAUTION | IMMINENT |
 | --- | --- | --- |
@@ -318,7 +321,7 @@ with the alarm rule that is served.
 
 A fall counts as warned when the alarm is on within the last 3 s before it.
 
-Countdown (section 3): of the 164,111 steps with a fall within the next 3 s, the model gave a
+Countdown (section 3 of the same file): of the 164,111 steps with a fall within the next 3 s, the model gave a
 countdown at only 33.4%; at the other 66.6% it said "not likely within 3 s". Where it gave one, the
 mean error was 0.63 s. With a fall 0.5 to 1.0 s ahead, it said "not likely within 3 s" 53.3% of the
 time. So the countdown is only a rough extra.
@@ -392,8 +395,12 @@ prediction yet.
 
 ### Limitations and responsible use
 
-- **Simulation only.** No test on the real robot. Real sensors have noise, delays and offsets that
-  neither simulator models exactly.
+- **Simulation, plus one exploratory real-robot shadow session that checks false alarms only.** On a
+  real Go2 that walked with no fault, driven by remote with starts, stops and turns, CAUTION went off
+  669 times per hour and IMMINENT 19.8 times per hour; in 30 s of steady walking no alarm came
+  (`real_robot/results/shadow_report.txt`, `real_robot/results/analyze_shadow.txt`). Whether real
+  falls are warned is not tested. Real sensors have noise, delays and offsets that neither simulator
+  models exactly.
 - **Sinking falls.** IMMINENT warns 36.5% of MuJoCo sinking falls, against 96.8% of tipping falls.
   CAUTION still warns 95.5% of them.
 - **A new simulator raises CAUTION's false alarms:** 12.0% of healthy runs in Isaac, 26.4% in
@@ -472,9 +479,9 @@ docker compose cp tests/data/traces ui:/app/tests/data/traces
 docker compose exec ui python check_page.py
 ```
 
-On 2 Dec 2026 pytest passed (163 tests, with the one starlette warning). The container checks above last
-passed on 25 Nov 2026, on images built from commit 5566769. Since then no code, model, data or
-requirements file in the images has changed, only text files in serving/.
+On 2 Dec 2026 pytest passed (163 tests, with the one starlette warning). The container checks above
+passed again on 2 Dec 2026, on images built from commit ac158d7, every file in them byte-identical to
+that commit (md5). Since then the only file in the images that has changed is this one, a text file.
 
 ## Reliability
 

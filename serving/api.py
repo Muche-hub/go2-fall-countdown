@@ -56,7 +56,8 @@ CARD = {
                         f"than {MODEL.win}) with caution_on and imminent_on from the previous response "
                         "(false for the first call)"),
     "test_results": {
-        "source": "locked test set, 2,816 Isaac episodes, simulation only (report_test.txt section 6)",
+        "source": "locked test set, 2,816 Isaac episodes, simulation only "
+                  "(serving/numbers/lstm21_s0/report_test.txt section 6)",
         "caution": {"fallers_warned_%": 100.0, "warned_at_least_0.5s_%": 90.8, "warned_at_least_1s_%": 68.4,
                     "median_warning_s": 1.62, "healthy_runs_alarmed_%": 12.0,
                     "false_alarms_per_healthy_hour": 29.4, "faulty_survivors_alarmed_%": 93.3},
@@ -67,7 +68,8 @@ CARD = {
                       "fall_0.5_to_1.0s_ahead_said_not_likely_%": 53.3},
     },
     "notes": [
-        "simulation only; not tested on the real robot",
+        "simulation, plus one exploratory real-robot shadow session that checks false alarms only "
+        "(docs/REAL_ROBOT_SHADOW_RESULT.md)",
         "this model was trained after the locked test set was first opened",
         "the countdown is rough; the chances and the alarms are the main output",
         "the API takes sensor data only, no labels such as the fall time",

@@ -190,7 +190,7 @@ At startup the API loads the model (self-check and `cols` check), checks it agai
 **Measured on 23 Nov 2026:**
 - the container is healthy, with the port bound to `127.0.0.1:8000`;
 - it runs as user id 1000 (`app`);
-- `/app` holds only the copied files: 8 on 23 Nov, 10 since step 8 (checked 25 Nov 2026), 11 after batch B adds `serving/reliability.txt` (`COPY serving/`; not rechecked in a container). The two extra are `serving/README.md` and `serving/latency.txt`, which come in through `COPY serving/`. They are harmless: the API never reads them. Kept in the image (Rakan, 25 Nov 2026);
+- `/app` holds only the copied files: 8 on 23 Nov, 10 since step 8 (checked 25 Nov 2026), 11 after batch B adds `serving/reliability.txt` (`COPY serving/`), 16 since `serving/numbers/lstm21_s0/` (5 files; checked 2 Dec 2026, see "Final README pass"). The two extra are `serving/README.md` and `serving/latency.txt`, which come in through `COPY serving/`. They are harmless: the API never reads them. Kept in the image (Rakan, 25 Nov 2026);
 - Python 3.14.10 and numpy 2.3.5; `check_err` 2.2e-08;
 - the image is 329 MB.
 
@@ -438,8 +438,18 @@ Three sources, each computed differently (read in the code):
   - a late HTTP answer is treated like a missing sample (hold up to 0.1 s, then hand over); not tested;
   - README success row 5, the stand-still cost: 64 falls prevented against at most 46 healthy robots stopped (28.6 % of at most 162 robots that stayed up); not met if all 72 stopped robots that would have stayed up are counted;
   - the withdraw conditions include IMMINENT above 20 % of faulty robots that stay up after re-tuning.
+- Final README pass (Rakan, 2 Dec 2026, branch `final-readme`; the 2 Dec rows of `docs/review_log.md` from the source files on):
+  - Muche's lstm21_s0 result files are in `serving/numbers/lstm21_s0/`: report_test.txt, operating.json and metrics_test.json byte-identical to the handoff (md5), config.json with one edit (the cache path);
+  - the real-robot shadow session is in the README: one exploratory session, false alarms only; numbers from `real_robot/results/*.txt` only; comparisons with simulation use seed 0's own rates (12.0 % of healthy Isaac runs, 26.4 % of healthy MuJoCo runs);
+  - container checks rerun on images built from `ac158d7` with a clean tree (api image created 2 Dec 21:07; the ui image came from the build cache, its files unchanged). Every file in them is byte-identical to that commit (md5: 16 files in the api image, 37 in the ui image). Sizes 329 MB and 939 MB; both run as user id 1000. Then these all passed:
+    - `check_ui_pins.py`: 40 packages;
+    - `check_api_container.py`: 30 runs (24,304 steps), the largest chance difference 4.4e-16 to local and 5.0e-07 to Muche's traces, both rejections, 522 window calls for m00162; the card shows the new source and the real-robot note;
+    - `check_ui_container.py`;
+    - `check_page.py` locally, with `--api-down`, and inside the ui container;
+  - Muche's reason for serving lstm21 (2 Dec 2026) is in the README's Model selection, "What the design adds", in his words: the robot model, no joint velocities, almost no loss in ranking on validation, joint velocities expected to be noisier on real hardware (not measured), at the cost of more CAUTION false alarms.
 
 ## Open decisions (do not guess)
 
-- Waiting for Muche (2 Dec 2026): his OK to copy the served model's Isaac result files from the handoff into `serving/numbers/lstm21_s0/`, and the number of healthy robots in the policy-switch main test (seed 9303), so README row 5 can say "34 of 119".
+- Muche gave his OK on 2 Dec 2026: the served model's Isaac result files are in `serving/numbers/lstm21_s0/` (see its README.md). Still open: no committed file gives the number of healthy robots in the policy-switch main test (seed 9303), so README row 5 keeps the bound (at most 46).
+- Waiting for Muche (2 Dec 2026): why bracing at CAUTION counts 269 falls and not 279 (`paper/numbers/reflex/reflex_lstm21_summary.txt:10`). No committed file says; the README is unchanged.
 - The 23 Nov review is done; its notes (`.scratch/review/REVIEW.md`) stayed outside the repository. Fixes m7 and m8 were committed on the branch `serving-fixes`, which has since been merged into main.

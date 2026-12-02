@@ -472,7 +472,9 @@ docker compose cp tests/data/traces ui:/app/tests/data/traces
 docker compose exec ui python check_page.py
 ```
 
-On 23 Nov 2026 pytest and all of these checks passed.
+On 2 Dec 2026 pytest passed (163 tests, with the one starlette warning). The container checks above last
+passed on 25 Nov 2026, on images built from commit 5566769. Since then no code, model, data or
+requirements file in the images has changed, only text files in serving/.
 
 ## Reliability
 

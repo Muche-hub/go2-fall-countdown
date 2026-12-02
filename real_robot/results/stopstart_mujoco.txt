@@ -1,0 +1,7 @@
+python3 mujoco/stopstart_test.py   (run by Muche, 2 Dec 2026; policy 15998, healthy, flat, seeds 0-2, 60 s each)
+monitor lstm21, CAUTION line 0.208, IMMINENT line 0.500
+
+steady forward 0.4 m/s      2.9 min | CAUTION alarms   0 (    0/h), on  0.0% of time, 20 s pieces with CAUTION 0/6 | IMMINENT 0 | chance median 0.03, 90th 0.04 | falls 0
+lab-like: walk-stop-turn    2.9 min | CAUTION alarms  32 (  662/h), on  6.3% of time, 20 s pieces with CAUTION 6/6 | IMMINENT 0 | chance median 0.04, 90th 0.15 | falls 0
+walk-stop (no turn)         2.9 min | CAUTION alarms  36 (  745/h), on  9.3% of time, 20 s pieces with CAUTION 6/6 | IMMINENT 0 | chance median 0.03, 90th 0.18 | falls 0
+turn on the spot only       2.9 min | CAUTION alarms   0 (    0/h), on  0.0% of time, 20 s pieces with CAUTION 0/6 | IMMINENT 0 | chance median 0.05, 90th 0.08 | falls 0

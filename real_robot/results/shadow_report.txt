@@ -9,12 +9,12 @@ model lstm21.npz, frozen thresholds: CAUTION 0.208 on F(3 s), IMMINENT 0.500 on 
 total scored time 18.2 min in 4 files
 alarm onsets per hour: CAUTION 669.1, IMMINENT 19.8
 20 s pieces: 53; with a CAUTION alarm 86.8%, with an IMMINENT alarm 11.3%
-  (simulation, deployed model: CAUTION 12.6% of healthy Isaac runs, 22.1% in MuJoCo; IMMINENT 0% in Isaac)
+  (simulation, served model lstm21 seed 0: CAUTION 12.0% of healthy Isaac runs, 26.4% in MuJoCo; IMMINENT 0.0% in both)
 thresholds that would give this share of alarmed 20 s pieces (PRELIMINARY, needs about 100 pieces):
     2.0%:  CAUTION 0.798   IMMINENT 0.561
     5.0%:  CAUTION 0.755   IMMINENT 0.542
    10.0%:  CAUTION 0.733   IMMINENT 0.504
-   12.6%:  CAUTION 0.714   IMMINENT 0.475
+   12.0%:  CAUTION 0.719   IMMINENT 0.481
 
 input check: real mean minus training mean, in training SDs (|z| > 2 = looks different from training):
   gyro_x=+0.0  gyro_y=+0.0  gyro_z=-0.3  acc_x=-0.0  acc_y=+0.1  acc_z=-0.0  proj_grav_x=-0.1  proj_grav_y=-0.1  proj_grav_z=-0.5  joint_pos_0=-0.4  joint_pos_1=+0.3  joint_pos_2=-0.5  joint_pos_3=+0.4  joint_pos_4=-0.1  joint_pos_5=+0.0  joint_pos_6=-0.1  joint_pos_7=-0.3  joint_pos_8=+0.2  joint_pos_9=+0.1  joint_pos_10=+0.3  joint_pos_11=+0.1

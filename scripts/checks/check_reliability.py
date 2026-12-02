@@ -55,7 +55,7 @@ LEVELS = ("caution", "imminent")
 UNITS = {"gyro": "rad/s", "acc": "m/s^2", "proj_grav": "(unit vector)", "joint_pos": "rad"}  # GET /model, units
 NO_FLAGS = {"caution_on": False, "imminent_on": False}
 
-# The table of .claude/batchB_reliability_task.md (30 Nov 2026), copied exactly: (scenario, expected).
+# The table of the batch B task file (30 Nov 2026, kept outside the repository), copied exactly: (scenario, expected).
 EXPECTED = {
     "R1": ("All 30 runs through `/predict/run`",
            "First CAUTION and IMMINENT times equal `tests/data/runs.csv` for 30 of 30 runs"),

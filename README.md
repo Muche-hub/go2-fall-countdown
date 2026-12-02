@@ -130,7 +130,7 @@ result files.
 | IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met) | 23.1 % (not met) |
 | CAUTION warns more than half of the falls at least 0.5 s ahead | in the reflex test, bracing with a perfect warning 0.5 s ahead prevents about as many falls as 1 s ahead (28.3 % and 26.9 %), so 0.5 s is enough for that reaction | 90.8 % (met) | not computed with the served rule |
 | An alarm-triggered reaction prevents more falls than it causes | this is the outcome a user cares about | not run | combined reflex: 53 prevented, 21 caused, p < 0.001; safe-policy switch: 64 prevented, 11 caused, p < 0.001 (met) |
-| The reaction wired to CAUTION prevents at least as many falls as the healthy robots it stops for the rest of the run | on a supervised robot a false stop costs a restart by the operator, a fall costs damage and a restart; so if the switch prevents at least as many falls as healthy robots it stops, it is worth using even when a stop is counted as costly as a fall | not run | safe-policy switch: 64 falls prevented, at most 46 healthy robots stopped (28.6 %) (met) |
+| The reaction wired to CAUTION prevents at least as many falls as the healthy robots it stops for the rest of the run | on a supervised robot a false stop costs a restart by the operator, a fall costs damage and a restart; so if the switch prevents at least as many falls as healthy robots it stops, it is worth using even when a stop is counted as costly as a fall | not run | safe-policy switch: 64 falls prevented, 34 of 119 healthy robots stopped (28.6 %) (met) |
 
 On the real robot, row 1 is not met in the one shadow session: IMMINENT went off in 11.3 % of the 20 s pieces of
 walking with no fault (pieces, not runs; `real_robot/results/shadow_report.txt`). The other rows need faults or falls,
@@ -148,8 +148,9 @@ but it was only committed on 1 Dec, in the same pull request as the results, so 
 before the run. The fifth was written on 2 Dec, after the results, so it is a check, not a target fixed in advance, as
 for the third. It counts healthy robots only: a faulty robot that would have stayed up still has a fault, so stopping
 it for a check is not clearly a cost. Counting all 162 robots that would have stayed up, 72 were stopped (44.4 %),
-more than the 64 falls prevented, so the condition is not met on that count. The number of healthy robots in the test
-is not in a result file, but they are all among those 162, so at most 46 were stopped (28.6 % of 162). Sources:
+more than the 64 falls prevented, so the condition is not met on that count. The test had 119 healthy robots, and
+28.6 % of them were stopped: 34 of 119 (`results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, lines 3
+and 24). Sources:
 - Isaac: [`serving/numbers/lstm21_s0/report_test.txt`](serving/numbers/lstm21_s0/report_test.txt), section 6 (also in
   the model card in [`serving/README.md`](serving/README.md));
 - MuJoCo: `paper/numbers/mujoco/mujoco_zero_shot.json` (index 0);
@@ -424,16 +425,16 @@ the robot is doing.
 - **Use it** as a warning layer on a Go2 that is already supervised, at 50 Hz, after re-tuning the two thresholds in
   shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action, such as
   switching to the safe policy and standing still, and keep stronger reactions, such as the crouch, for IMMINENT.
-  The stop is only worth it where a stop is cheap, as on a supervised robot: in the main test it stopped at most 46
+  The stop is only worth it where a stop is cheap, as on a supervised robot: in the main test it stopped 34 of 119
   healthy robots (28.6 %) for the rest of the run, against 64 falls prevented, which meets the stand-still condition;
   counting faulty robots too, it stopped 72 of the 162 robots that would have stayed up. On a real robot this holds
   for now only in steady walking (next point).
 - **Do not wire the alarms to an action on a robot driven with starts and stops** until the model is retrained with
   varied commands (standing, starts, stops and speed changes). On the real Go2 such driving gave 669 CAUTION and 19.8
   IMMINENT false alarms per hour. In steady walking no false alarm was seen, but in 30 s only. Re-tuning alone would
-  need a CAUTION line of about 0.71 instead of 0.208 for 12.6 % of the 20 s pieces to be alarmed; 12.6 % is lstm21's
-  mean over its 5 seeds on healthy Isaac runs (`paper/numbers/mujoco/mujoco_zero_shot.txt`, line 30). This is
-  preliminary: it rests on 53 pieces, and about 100 are needed (`real_robot/results/shadow_report.txt`).
+  need a CAUTION line of 0.719 instead of 0.208 for 12.0 % of the 20 s pieces to be alarmed; 12.0 % is seed 0's own
+  rate on healthy Isaac runs (`serving/numbers/lstm21_s0/report_test.txt`, section 6). This is preliminary: it rests
+  on 53 pieces, and about 100 are needed (`real_robot/results/shadow_report.txt`).
 - **Keep the current practice** (the operator's judgement and recovery after a fall) for heavy loads, which should not
   be left to the alarm: IMMINENT warns 36.5 % of sinking falls against 96.8 % of tipping falls. Keep it also on a real
   robot driven with starts and stops, and on a new robot or floor until the re-tuning is done.
@@ -445,7 +446,9 @@ the robot is doing.
 
 **How we got to "gentle actions only".** The first version of the reflex test (commit 63d2b25) tried two reactions at
 CAUTION:
-- **Bracing** (a wide, slightly crouched stance) prevented 62 falls but made 72 robots fall that would have stayed up.
+- **Bracing** (a wide, slightly crouched stance) prevented 62 falls but made 72 robots fall that would have stayed up;
+  it was scored on 269 of the 279 falls, and counting the other 10 as not prevented gives 22.2 % instead of 23.0 %
+  ([docs/NOTE_brace_269.md](docs/NOTE_brace_269.md)).
 - **Stopping** was much safer (5.9 % of those robots fell) but prevented fewer falls (13.6 %).
 
 As a follow-up (commit 6b248a4) we combined them: stop at CAUTION, and brace only if IMMINENT also turns on. On the same
@@ -520,7 +523,7 @@ paper?** It is in `paper/numbers/` (see `paper/README.md` for which file holds w
 | 30 MuJoCo test episodes with expected alarm times | yes: `tests/data/` |
 | Recorded episodes (Isaac, MuJoCo), caches | no (size). Re-record with the seeds in [Reproducing](#reproducing). |
 | Walking-policy checkpoint `model_15998.pt`, lstm33 and baseline checkpoints | no. Ask the authors. |
-| Per-run outputs (`results/`) | no: local working folder; `tools/collect_paper.py` copies the summaries into `paper/numbers/` |
+| Per-run outputs (`results/`) | no: local working folder, except `results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, added on 2 Dec; `tools/collect_paper.py` copies the summaries into `paper/numbers/` |
 
 ## Reproducing
 

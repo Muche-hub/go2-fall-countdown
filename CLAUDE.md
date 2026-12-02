@@ -441,5 +441,5 @@ Three sources, each computed differently (read in the code):
 
 ## Open decisions (do not guess)
 
-- Waiting for Muche (2 Dec 2026): his OK to copy the served model's Isaac result files from the handoff into `serving/numbers/lstm21_s0/`, and the number of healthy robots in the policy-switch main test (seed 9303), so README row 5 can say "34 of 119".
+- Muche gave his OK on 2 Dec 2026: the served model's Isaac result files are in `serving/numbers/lstm21_s0/` (see its README.md). Still open: no committed file gives the number of healthy robots in the policy-switch main test (seed 9303), so README row 5 keeps the bound (at most 46).
 - The 23 Nov review is done; its notes (`.scratch/review/REVIEW.md`) stayed outside the repository. Fixes m7 and m8 were committed on the branch `serving-fixes`, which has since been merged into main.

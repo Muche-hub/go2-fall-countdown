@@ -1,0 +1,10 @@
+{
+ "threshold": 0.2080527691097741,
+ "rule": "max F1 for 'fall within the whole window', validation split",
+ "val_f1": 0.5072119364089309,
+ "imminent_threshold": 0.5,
+ "imminent_rule": "most fallers warned with healthy <= 2% and faulty survivors <= 20% alarmed, validation",
+ "imminent_budget_met": true,
+ "hysteresis_off_factor": 0.7,
+ "hold_steps": 5
+}

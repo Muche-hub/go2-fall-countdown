@@ -287,7 +287,7 @@ All numbers in this card are lstm21's own: run `deploy/lstm21_s0`, the model tha
 | File | `models/lstm21.npz`, md5 `42624dbb076dc2318a160e8432cd000d` |
 | Inputs | 21 values at 50 Hz: gyro (3), acc (3), proj_grav (3), joint_pos (12); window 100 steps (2 s) |
 | Network | 2 LSTM layers with 64 hidden units, then a linear layer to 30 outputs |
-| Parameters | 57,502 (the PyTorch count). `mujoco/speed_test.py` reports 56,990 for the same model because `np_predictor.py` adds the two bias vectors of each LSTM layer together. |
+| Parameters | 57,502 (the PyTorch count, `n_params` in `numbers/lstm21_s0/config.json`). `mujoco/speed_test.py` reports 56,990 for the same model because `np_predictor.py` adds the two bias vectors of each LSTM layer together. |
 | Output | 30 danger rates, one per 0.1 s. The chance of a fall within k x 0.1 s is 1 minus the product of (1 - rate) over the first k rates. |
 | CAUTION | chance within 3 s >= 0.208; threshold with the best F1 for "fall within 3 s" on Isaac validation runs |
 | IMMINENT | chance within 1 s >= 0.5; chosen on Isaac validation runs within budgets of at most 2% of healthy runs and 20% of faulty runs that stayed up |
@@ -303,8 +303,9 @@ simulation.
 
 ### Results on the Isaac locked test set
 
-From `metrics/report_test.txt`, section 6 (Muche's handoff): 2,816 Isaac Lab runs, simulation only,
-with the alarm rule that is served.
+From [`numbers/lstm21_s0/report_test.txt`](numbers/lstm21_s0/report_test.txt), section 6 (copied from Muche's
+handoff; see [`numbers/lstm21_s0/README.md`](numbers/lstm21_s0/README.md)): 2,816 Isaac Lab runs, simulation only,
+with the alarm rule that is served. The thresholds are in `numbers/lstm21_s0/operating.json`.
 
 | | CAUTION | IMMINENT |
 | --- | --- | --- |
@@ -318,7 +319,7 @@ with the alarm rule that is served.
 
 A fall counts as warned when the alarm is on within the last 3 s before it.
 
-Countdown (section 3): of the 164,111 steps with a fall within the next 3 s, the model gave a
+Countdown (section 3 of the same file): of the 164,111 steps with a fall within the next 3 s, the model gave a
 countdown at only 33.4%; at the other 66.6% it said "not likely within 3 s". Where it gave one, the
 mean error was 0.63 s. With a fall 0.5 to 1.0 s ahead, it said "not likely within 3 s" 53.3% of the
 time. So the countdown is only a rough extra.

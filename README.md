@@ -138,7 +138,8 @@ for the third. It counts healthy robots only: a faulty robot that would have sta
 it for a check is not clearly a cost. Counting all 162 robots that would have stayed up, 72 were stopped (44.4 %),
 more than the 64 falls prevented, so the condition is not met on that count. The number of healthy robots in the test
 is not in a result file, but they are all among those 162, so at most 46 were stopped (28.6 % of 162). Sources:
-- Isaac: the model card in [`serving/README.md`](serving/README.md);
+- Isaac: [`serving/numbers/lstm21_s0/report_test.txt`](serving/numbers/lstm21_s0/report_test.txt), section 6 (also in
+  the model card in [`serving/README.md`](serving/README.md));
 - MuJoCo: `paper/numbers/mujoco/mujoco_zero_shot.json` (index 0);
 - reflex test: `paper/numbers/reflex/`;
 - policy switch: `docs/policy_switch/paper_compact/tables_ours.tex`, Table I;
@@ -147,9 +148,10 @@ is not in a result file, but they are all among those 162, so at most 46 were st
 
 **Who acts on the alarm.** A person needs about 0.7 s to react to a signal they expect and about 1.5 s to a surprise
 [10], longer than IMMINENT's median warning of 0.38 s. Process-plant alarm guidelines treat about 12 alarms per hour as
-the most an operator can handle over time [11], and CAUTION gives 29.4 false alarms per healthy hour. So both alarms
-are meant for the robot's control stack; the operator supervises and decides which reactions are wired to them. The
-two guidelines come from driving and process plants, not robots, so we use them only as rough limits.
+the most an operator can handle over time [11], and CAUTION gives 29.4 false alarms per healthy hour (Isaac locked
+test, `serving/numbers/lstm21_s0/report_test.txt`, section 6). So both alarms are meant for the robot's control stack;
+the operator supervises and decides which reactions are wired to them. The two guidelines come from driving and process
+plants, not robots, so we use them only as rough limits.
 
 ## Which model is which
 
@@ -160,8 +162,10 @@ two guidelines come from driving and process plants, not robots, so we use them 
 
 The served model is `lstm21_s0`, the first of five seeds. The five seeds were all trained and scored before it was
 exported, and seed 0 was **not** picked for its results: it is the weakest of the five on IMMINENT (91.3 % of falls
-warned against 93.4 – 94.2 % for the others). The five-seed averages in this README are therefore slightly more
-favourable than what the API serves; the model card in [`serving/README.md`](serving/README.md) gives seed 0's own numbers.
+warned against 93.4 – 94.2 % for the others; Isaac locked test, `paper/numbers/mujoco/mujoco_zero_shot.json`, the Isaac
+values of "LSTM 21 inputs, robust (robot)"; seed 0's 91.3 % is also in `serving/numbers/lstm21_s0/report_test.txt`,
+section 6). The five-seed averages in this README are therefore slightly more favourable than what the API serves; the
+model card in [`serving/README.md`](serving/README.md) gives seed 0's own numbers.
 
 ## Highlights
 
@@ -172,7 +176,7 @@ Every alarm number comes with its cost in the same cell. Source files are in `pa
 | Ranking quality (locked Isaac test, 2,816 episodes, lstm33, 5 seeds) | AUROC **0.955** (fall within 1 s), **0.861** (within 3 s), C-index **0.791** |
 | CAUTION alarm (fall within 3 s likely) | warns **99.9 %** of falls, **66.2 %** at least 1 s ahead (median 1.5 s). **Cost:** **10.0 %** of healthy runs are alarmed (23.9 false alarms per healthy hour) and **89.6 %** of faulty robots that stayed up. A tilt rule also warns 99.8 % of falls, so this number alone does not separate models: lead time does (66.2 % vs 46.8 % warned ≥ 1 s ahead). |
 | IMMINENT alarm (fall within 1 s likely) | warns **93.2 %** of falls, but "warned" means the alarm was on at *some* time in the last 3 s: only **36.8 %** are warned ≥ 0.5 s ahead and **15.7 %** ≥ 1 s ahead (median 0.40 s). **Cost:** 0.0 % of healthy runs, 19.2 % of faulty survivors (budget ≤ 20 %). |
-| Calibration | ECE **0.004** (1 s) and **0.014** (3 s), averaged over all steps, of which only ≈ 10 % are within 3 s of a fall. Near a fall the model *under*-predicts: with a fall 0.5 – 1 s away, the 3 s chance stays below 50 % in 53 % of steps (lstm21 seed 0, `report_test.txt` section 3). The tilt rule has a similar ECE (0.017), so ECE alone does not show the benefit of the LSTM. |
+| Calibration | ECE **0.004** (1 s) and **0.014** (3 s), averaged over all steps, of which only ≈ 10 % are within 3 s of a fall. Near a fall the model *under*-predicts: with a fall 0.5 – 1 s away, the 3 s chance stays below 50 % in 53 % of steps (lstm21 seed 0, `serving/numbers/lstm21_s0/report_test.txt` section 3). The tilt rule has a similar ECE (0.017), so ECE alone does not show the benefit of the LSTM. |
 | Baselines | See [Baselines and their costs](#baselines-and-their-costs). In our main setting (neural nets trained with sensor noise) LSTM ≈ TCN, and both beat MLP, logistic regression and the tilt rule. Under matched training the MLP is as good or better **in distribution**; the sequence model's argument is robustness under a shift (below). |
 | Sim-to-sim, zero-shot (MuJoCo, 2,879 episodes scored, nothing retrained or re-tuned; 2,880 were recorded and one healthy run, m02068 on stairs up, fell without a fault and is left out, as in the Isaac data) | AUROC 0.955 → **0.940** (1 s). The alarms degrade more than AUROC: IMMINENT warns **93.2 % → 69.2 %** of falls; CAUTION alarms **10.0 % → 14.8 %** of healthy runs (lstm33; lstm21: 12.6 % → 22.1 %, seed 0: 12.0 % → 26.4 %). The MLP drops 0.936 → 0.873 and alarms **47.1 %** of healthy runs. |
 | Sensors | 21, 33 and 64 signals have the same AUROC (0.953 / 0.955 / 0.955 on validation). More signals do lower CAUTION false alarms: healthy runs alarmed 9.2 % / 8.2 % / 5.3 % (Isaac validation), 22.1 % / 14.8 % / 13.6 % (MuJoCo). So the 21-signal choice costs false alarms (`paper/numbers/studies/wide_summary.txt`). |
@@ -323,14 +327,16 @@ the robot is doing.
 
 - **Distribution shift.** The model was trained in Isaac Lab only. In a simulator it never saw (MuJoCo), the served
   model's CAUTION alarm goes off in 26.4 % of healthy runs instead of 12.0 %, and IMMINENT warns 68.1 % of falls
-  instead of 91.3 %. A real Go2 will differ more than MuJoCo does. Before trusting the alarms on a new robot or floor,
-  run the model in shadow mode (predictions only, no actions) and re-tune the two thresholds on about 100 healthy walks.
+  instead of 91.3 % (Isaac: `serving/numbers/lstm21_s0/report_test.txt`, section 6). A real Go2 will differ more than
+  MuJoCo does. Before trusting the alarms on a new robot or floor, run the model in shadow mode (predictions only, no
+  actions) and re-tune the two thresholds on about 100 healthy walks.
   In MuJoCo this brought CAUTION's false alarms from 38 % to about 16 %, but IMMINENT alarms on faulty robots that
   stayed up rose slightly, from 29.0 % to 31.6 %. Both were measured with a coarser alarm check (every 0.1 s, on after
   one check), never with the served rule (`paper/numbers/mujoco/threshold_retune_lstm21.json`, 100 healthy runs).
 - **Missed falls.** "Sinking" falls, where the legs give way and the trunk drops, are the weak spot: the served model's
   IMMINENT warns 36.5 % of them, against 96.8 % of tipping falls. A heavy load should not be left to the alarm.
-- **False alarms and what they trigger.** CAUTION alarms 12.0 % of healthy runs (29.4 false alarms per healthy hour).
+- **False alarms and what they trigger.** CAUTION alarms 12.0 % of healthy runs (29.4 false alarms per healthy hour;
+  Isaac, `serving/numbers/lstm21_s0/report_test.txt`, section 6).
   In the closed-loop test, a reflex triggered by the alarms prevents 53 falls but causes 21 in robots that would have
   stayed up, and bracing at every CAUTION causes more falls (72) than it prevents (62). So CAUTION should trigger
   gentle actions such as slowing down, not aggressive ones. Many false alarms also teach people to respond slower or to

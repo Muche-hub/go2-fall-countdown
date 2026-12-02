@@ -270,6 +270,21 @@ All choices were made on the validation split (`paper/numbers/isaac/summary.csv`
   3 s. Calibration is the same. The plain classifier's outputs are not monotone in 49.9 % of rows, but a running max
   fixes that at no cost, so monotone output is not a reason for the survival head. The survival head follows the
   discrete-time survival model of [16]. Details: [`docs/PLAIN_CLASSIFIER_RESULT.md`](docs/PLAIN_CLASSIFIER_RESULT.md).
+- **What the design adds.** The LSTM was fixed as the main model on validation at tag `final-val` (18 Nov), before the
+  TCN existed: the TCN first appears in commit 818e0f5, after that tag. The survival head ranks risk slightly better
+  than a plain classifier at every look-ahead: all four AUROC differences have 95 % intervals above zero
+  (`docs/PLAIN_CLASSIFIER_RESULT.md`). Under the change of simulator, the MLP (multilayer perceptron) alarms 47.1 % of
+  healthy MuJoCo runs at CAUTION, against 14.8 % for the LSTM (`paper/numbers/mujoco/mujoco_zero_shot.txt`, 5 seeds
+  each). lstm21 against lstm33 (5 seeds each; the same file for these numbers and the false alarms below): the same
+  ranking on the locked Isaac test (AUROC at 1 s 0.954 vs 0.955; for lstm21 not a first look, see below). Why lstm21
+  is served: lstm21 is the robot model, built for the planned real-robot test: it reads the IMU and the 12 joint
+  positions but no joint velocities. On validation the velocities added almost nothing to the ranking (AUROC at 1 s
+  0.953 vs 0.955, wide_summary.txt), and joint velocities are expected to be noisier on real hardware (not measured
+  here). The cost is more CAUTION false alarms (12.6 vs 10.0 % Isaac, 22.1 vs 14.8 % MuJoCo). The sensor-ablation
+  results on the locked test set already existed when lstm21 was designed (see Locked test set below). Seed 0 is the
+  first of the five seeds, not picked for its results; it is the weakest of the five on IMMINENT (91.3 % of falls
+  warned against 93.4 – 94.2 %, Isaac locked test; `paper/numbers/mujoco/mujoco_zero_shot.json`, the Isaac values of
+  "LSTM 21 inputs, robust (robot)").
 - **Baselines.** Logistic regression has one configuration (no sweep); MLP and TCN widths were swept on validation.
 
 ### Locked test set: what "locked" means here

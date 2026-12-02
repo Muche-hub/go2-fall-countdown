@@ -445,10 +445,11 @@ Three sources, each computed differently (read in the code):
     - `check_ui_pins.py`: 40 packages;
     - `check_api_container.py`: 30 runs (24,304 steps), the largest chance difference 4.4e-16 to local and 5.0e-07 to Muche's traces, both rejections, 522 window calls for m00162; the card shows the new source and the real-robot note;
     - `check_ui_container.py`;
-    - `check_page.py` locally, with `--api-down`, and inside the ui container.
+    - `check_page.py` locally, with `--api-down`, and inside the ui container;
+  - Muche's reason for serving lstm21 (2 Dec 2026) is in the README's Model selection, "What the design adds", in his words: the robot model, no joint velocities, almost no loss in ranking on validation, joint velocities expected to be noisier on real hardware (not measured), at the cost of more CAUTION false alarms.
 
 ## Open decisions (do not guess)
 
 - Muche gave his OK on 2 Dec 2026: the served model's Isaac result files are in `serving/numbers/lstm21_s0/` (see its README.md). Still open: no committed file gives the number of healthy robots in the policy-switch main test (seed 9303), so README row 5 keeps the bound (at most 46).
-- Waiting for Muche (2 Dec 2026): his reason for serving lstm21 rather than lstm33. The "What the design adds" bullet in the README's Model selection (step 3 of the final README pass) is held until then.
+- Waiting for Muche (2 Dec 2026): why bracing at CAUTION counts 269 falls and not 279 (`paper/numbers/reflex/reflex_lstm21_summary.txt:10`). No committed file says; the README is unchanged.
 - The 23 Nov review is done; its notes (`.scratch/review/REVIEW.md`) stayed outside the repository. Fixes m7 and m8 were committed on the branch `serving-fixes`, which has since been merged into main.

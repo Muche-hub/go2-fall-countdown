@@ -75,9 +75,9 @@ Send me `~/go2_shadow/shadow_report.txt` and `shadow_pieces.csv`.
 ## What the report tells us
 
 - **Share of 20 s pieces with a CAUTION or IMMINENT alarm**, and **alarm onsets per hour**: the false-alarm cost
-  on the real robot. Compare with simulation (deployed model: CAUTION 12.6 % of healthy Isaac runs, 22.1 % in MuJoCo).
+  on the real robot. Compare with simulation (served model lstm21 seed 0: CAUTION 12.0 % of healthy Isaac runs, 26.4 % in MuJoCo).
 - **Input check**: if joint positions are more than 2 training SDs away, the robot simply stands and walks
   differently from the training data (expected with Unitree's controller), so alarms are not trustworthy there.
-- **Thresholds for 2-12.6 % alarmed pieces**: a first, preliminary shadow-mode re-tuning. It needs about 100 pieces.
+- **Thresholds for 2-12 % alarmed pieces**: a first, preliminary shadow-mode re-tuning. It needs about 100 pieces.
 
 The test does not tell us whether the monitor catches real falls. That needs a separate, supervised test.

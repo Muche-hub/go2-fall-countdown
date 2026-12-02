@@ -86,6 +86,16 @@ disturbances and faults are what our simulated episodes contain.
   and its IMMINENT warnings come a median of 0.10 s before the fall, against 0.40 s. Looking at how the motion develops
   over the last 2 s, not only at the current tilt, is what gives the extra time. This matches earlier work on a humanoid
   robot, where learned fall predictors gave both fewer false alarms and more warning time than hand-written rules [8].
+- **Today's practice, where it can be tested.** Today's practice has two parts: the operator's judgement by eye, and
+  the walking controller's own reaction once balance is already lost. The second part is tested directly: the "no
+  system" arm of the policy-switch main test is the walking controller alone (the RL walking policy of all our tests,
+  standing in for the Go2's own controller), on the same 300 MuJoCo episodes, faults and terrains as the switch, and
+  138 of them fell (`docs/policy_switch/paper_compact/tables_ours.tex`, Table I caption). With the alarm and the safe
+  policy, 64 of those falls were prevented and 11 new ones caused (same table). The operator's judgement cannot be
+  run in simulation, so it is not tested. The tilt rule is the simplest automatic rule a team could add today, not a
+  model of the operator. It gets the same treatment as the LSTM: its threshold set on validation, the same alarm rule
+  and the same locked Isaac test episodes. At equal false-alarm budgets the LSTM still warns earlier (post hoc,
+  `docs/MATCHED_ALARM_RESULT.md`), so the threshold settings do not explain the gap.
 - **Switching to a safer policy, tested.** Dr. Hussein suggested
   using the alarm to switch the robot's walking policy: when the chance of a fall passes the CAUTION threshold, the
   robot switches to a safer, more conservative policy, and goes back to the normal one once the risk drops. A similar

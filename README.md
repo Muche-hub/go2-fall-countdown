@@ -287,6 +287,13 @@ separate recording, and every reuse of it is listed below.
 - For lstm21, the MuJoCo zero-shot test is a first look: the model and its thresholds were fixed on Isaac data before the
   MuJoCo test was set up (lstm21's code is commit 301ce0f, 19 Nov; the MuJoCo recorder and the frozen scoring script,
   tag `mujoco-frozen`, came that evening), and nothing in the served model was tuned on MuJoCo data.
+- The MuJoCo test was set up and its scoring frozen (tag `mujoco-frozen`, 19 Nov 18:24) before any MuJoCo result was
+  committed: the first MuJoCo results in git came later (commit d0f4f29, 19 Nov 23:41; the result files in ab4eba4,
+  20 Nov), and the scoring code (`mujoco/score_mujoco.py`, `train/evaluate.py`) has not changed since the tag. Git
+  cannot show what was seen on the computer before the tag; the tag's message says "all models/thresholds fixed before
+  any MuJoCo scoring". So it is the check of the reuse risk. What survives: the ranking (AUROC 0.955 → 0.940),
+  sequence models over the MLP under the shift, LSTM ≈ TCN, the tilt rule being worse. What does not: the alarm
+  thresholds; false alarms rise and IMMINENT catches fewer falls (`paper/numbers/mujoco/mujoco_zero_shot.txt`).
 
 ## Real-world constraint
 

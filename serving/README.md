@@ -15,7 +15,9 @@ over, and the model and its outputs changed.
 The model runs in plain numpy (`mujoco/np_predictor.py`), so serving it needs no PyTorch and no GPU.
 The API reports chances and alarms. It does not decide what the robot should do.
 
-Everything here was trained and measured in simulation only, in Isaac Lab and in MuJoCo. The
+Everything here was trained and measured in simulation, in Isaac Lab and in MuJoCo. The only
+real-robot data is one exploratory shadow session that checks false alarms only
+([docs/REAL_ROBOT_SHADOW_RESULT.md](../docs/REAL_ROBOT_SHADOW_RESULT.md)). The
 [model card](#model-card-lstm21) says what the numbers mean and where they come from.
 
 ## Files
@@ -393,8 +395,12 @@ prediction yet.
 
 ### Limitations and responsible use
 
-- **Simulation only.** No test on the real robot. Real sensors have noise, delays and offsets that
-  neither simulator models exactly.
+- **Simulation, plus one exploratory real-robot shadow session that checks false alarms only.** On a
+  real Go2 that walked with no fault, driven by remote with starts, stops and turns, CAUTION went off
+  669 times per hour and IMMINENT 19.8 times per hour; in 30 s of steady walking no alarm came
+  (`real_robot/results/shadow_report.txt`, `real_robot/results/analyze_shadow.txt`). Whether real
+  falls are warned is not tested. Real sensors have noise, delays and offsets that neither simulator
+  models exactly.
 - **Sinking falls.** IMMINENT warns 36.5% of MuJoCo sinking falls, against 96.8% of tipping falls.
   CAUTION still warns 95.5% of them.
 - **A new simulator raises CAUTION's false alarms:** 12.0% of healthy runs in Isaac, 26.4% in

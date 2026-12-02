@@ -13,8 +13,9 @@ Instead of a single "about to fall: yes / no" classifier with one fixed warning 
 
 **What to trust most.** The main outputs are the **chance curve** (fall within 1 s and within 3 s) and the **two alarms**.
 The "countdown" (a time to fall) is a rough extra: it exists only when the 3 s chance crosses 50 %, which happens
-reliably only in the last ≈ 0.5 s before a fall. Everything is **simulation only** (Isaac Lab, MuJoCo); there is no
-real-robot data yet.
+reliably only in the last ≈ 0.5 s before a fall. Everything is **simulation** (Isaac Lab, MuJoCo), plus one
+exploratory real-robot shadow session that checks false alarms only
+([docs/REAL_ROBOT_SHADOW_RESULT.md](docs/REAL_ROBOT_SHADOW_RESULT.md)).
 
 ## Demo videos
 
@@ -54,6 +55,10 @@ Expected: three MATCH lines, then 3 of 3 MATCH.
   still; IMMINENT at 6.32 s adds a crouch. In the policy-switch main test (300 new runs) this prevented 46.4 % of the
   falls (`docs/policy_switch/README.md:21`), and 28.6 % of healthy robots stood still for the rest of the run
   (`docs/policy_switch/README.md:30`). m02125 was not in that test, so its own outcome there is not measured.
+- **Real robot.** One exploratory shadow session on a real Go2 checked false alarms only (18.2 min of walking with no
+  fault; nothing acted on the alarms): no alarm in 30 s of steady walking, but 669 CAUTION alarms per hour with starts,
+  stops and turns (`real_robot/results/analyze_shadow.txt`, `real_robot/results/shadow_report.txt`,
+  [docs/REAL_ROBOT_SHADOW_RESULT.md](docs/REAL_ROBOT_SHADOW_RESULT.md)).
 
 ## The problem and who it is for
 
@@ -124,6 +129,10 @@ result files.
 | An alarm-triggered reaction prevents more falls than it causes | this is the outcome a user cares about | not run | combined reflex: 53 prevented, 21 caused, p < 0.001; safe-policy switch: 64 prevented, 11 caused, p < 0.001 (met) |
 | The reaction wired to CAUTION prevents at least as many falls as the healthy robots it stops for the rest of the run | on a supervised robot a false stop costs a restart by the operator, a fall costs damage and a restart; so if the switch prevents at least as many falls as healthy robots it stops, it is worth using even when a stop is counted as costly as a fall | not run | safe-policy switch: 64 falls prevented, at most 46 healthy robots stopped (28.6 %) (met) |
 
+On the real robot, row 1 is not met in the one shadow session: IMMINENT went off in 11.3 % of the 20 s pieces of
+walking with no fault (pieces, not runs; `real_robot/results/shadow_report.txt`). The other rows need faults or falls,
+which that session did not have.
+
 The first two rows are the IMMINENT budget written into the code before the locked test was opened (`IMM_HEALTHY_MAX`
 and `IMM_SURV_MAX` in `train/evaluate.py` at tag `final-val`). The third was written down at the end of the project
 from the reflex test, so it is a check, not a target fixed in advance. Its reason comes from bracing, which
@@ -158,7 +167,7 @@ plants, not robots, so we use them only as rough limits.
 | Name | Inputs | Seeds | Used for |
 |---|---|---|---|
 | **lstm33** (main model) | 33 signals: gyro, accelerometer, projected gravity, 12 joint positions, 12 joint velocities | 5 (mean ± SD) | all headline numbers below, the paper figures |
-| **lstm21** (robot model) | 21 signals (IMU and the 12 joint positions): no joint velocities. A sensor ablation showed they add almost nothing (Isaac validation, 5 seeds: AUROC 1 s 0.953 vs 0.955, 3 s 0.864 vs 0.865; `paper/numbers/studies/wide_summary.txt`) | 5 for the studies; **seed 0 is served** | the API and web page (see [Serving](#serving-api-and-web-page)), the planned real-robot test |
+| **lstm21** (robot model) | 21 signals (IMU and the 12 joint positions): no joint velocities. A sensor ablation showed they add almost nothing (Isaac validation, 5 seeds: AUROC 1 s 0.953 vs 0.955, 3 s 0.864 vs 0.865; `paper/numbers/studies/wide_summary.txt`) | 5 for the studies; **seed 0 is served** | the API and web page (see [Serving](#serving-api-and-web-page)), the real-robot shadow session ([docs/REAL_ROBOT_SHADOW_RESULT.md](docs/REAL_ROBOT_SHADOW_RESULT.md)) |
 
 The served model is `lstm21_s0`, the first of five seeds. The five seeds were all trained and scored before it was
 exported, and seed 0 was **not** picked for its results: it is the weakest of the five on IMMINENT (91.3 % of falls
@@ -282,9 +291,24 @@ separate recording, and every reuse of it is listed below.
 ## Real-world constraint
 
 Our constraint is the gap between simulation and the real robot, together with the cost of false alarms and the 20 ms
-time budget of a 50 Hz control loop. We have no real-robot data yet, so the sim-to-real gap itself is not measured.
-What we measured instead:
+time budget of a 50 Hz control loop. Apart from simulation, we have one exploratory real-robot shadow session, which
+checks false alarms only; whether real falls are warned in time is not measured. What we measured:
 
+- **A real Go2, one exploratory shadow session** ([docs/REAL_ROBOT_SHADOW_RESULT.md](docs/REAL_ROBOT_SHADOW_RESULT.md)).
+  On 2 Dec the served model (seed 0) ran in shadow mode (predictions only, nothing acted on them) on a real Go2 that
+  walked with no fault, driven by remote, so every alarm was a false alarm. The check was not planned in advance. In
+  steady walking no alarm came (20 stretches, 30 s in total; `real_robot/results/analyze_shadow.txt`). With
+  walk-stop-turn driving, CAUTION went off 669 times per hour (in 86.8 % of 20 s pieces) and IMMINENT 19.8 times per
+  hour (in 11.3 % of pieces; `real_robot/results/shadow_report.txt`). In simulation the same model alarms 12.0 % of
+  healthy Isaac runs and 26.4 % of healthy MuJoCo runs at CAUTION, and none at IMMINENT; those are whole runs, not
+  20 s pieces (`serving/numbers/lstm21_s0/report_test.txt`; `paper/numbers/mujoco/mujoco_zero_shot.json`, index 0).
+  In MuJoCo, the same walking policy driven the same way gave 662 CAUTION alarms per hour, and none in
+  steady walking or when turning on the spot (`real_robot/results/stopstart_mujoco.txt`). The cause: each training
+  episode has one constant command (forward 0.25 – 0.6 m/s, no standing; `isaac/record_countdown.py`, lines 57 and
+  213-215), so starts and stops are outside the training data. Limits: one session of 18.2 min; only 30 s of steady
+  walking; false alarms only; the robot's speed was not logged; and the step time on the robot's computer was not
+  measured, because everything ran on a laptop connected by Ethernet and the recordings were scored afterwards
+  (`real_robot/README.md`).
 - **Shift to a new simulator.** The models were trained in Isaac Lab and tested in MuJoCo with nothing retrained or
   re-tuned. Ranking quality barely moves (AUROC at 1 s: 0.955 → 0.940 for lstm33), but the alarms degrade: IMMINENT
   warns 69 % of falls instead of 93 %, and the served model's CAUTION alarms 26.4 % of healthy runs instead of 12.0 %.
@@ -308,6 +332,8 @@ What we measured instead:
   500 ms lowered it to 43 % (exploratory; `docs/policy_switch/HANDOFF.md`), so the 20 ms step leaves a wide margin.
 - **Where the system stays useful.** From these trade-offs, it is useful:
   - as a warning layer on a supervised Go2 at 50 Hz;
+  - on a real robot, for now only in steady walking: in the shadow session no false alarm came in 30 s of steady
+    walking, but many came with starts and stops (above);
   - with the model running on the robot (about 4 ms per step, measured on a laptop) or over a local network
     (HTTP p99 8.98 and 9.44 ms on a laptop in the committed runs, inside the 20 ms step);
   - with CAUTION wired to a gentle action, such as the safe policy, switched within about 100 ms;
@@ -319,7 +345,7 @@ What we measured instead:
 ## Responsible use
 
 The predictor is a warning layer for a robot that is already supervised, not a safety system on its own. Everything
-below comes from simulation.
+below comes from simulation, except the false alarms on the real robot, which come from one exploratory shadow session.
 
 A fall can damage the robot and its surroundings and injure operators and bystanders, as Boston Dynamics warns for its
 own quadruped [14]. These are the people a missed fall affects; a false alarm mostly affects the operator and the work
@@ -327,9 +353,10 @@ the robot is doing.
 
 - **Distribution shift.** The model was trained in Isaac Lab only. In a simulator it never saw (MuJoCo), the served
   model's CAUTION alarm goes off in 26.4 % of healthy runs instead of 12.0 %, and IMMINENT warns 68.1 % of falls
-  instead of 91.3 % (Isaac: `serving/numbers/lstm21_s0/report_test.txt`, section 6). A real Go2 will differ more than
-  MuJoCo does. Before trusting the alarms on a new robot or floor, run the model in shadow mode (predictions only, no
-  actions) and re-tune the two thresholds on about 100 healthy walks.
+  instead of 91.3 % (Isaac: `serving/numbers/lstm21_s0/report_test.txt`, section 6). On the real Go2, starts
+  and stops, which are not in the training data, raised many false alarms (see below). Before trusting the alarms on a
+  new robot or floor, run the model in shadow mode (predictions only, no actions) and re-tune the two thresholds on
+  about 100 healthy walks.
   In MuJoCo this brought CAUTION's false alarms from 38 % to about 16 %, but IMMINENT alarms on faulty robots that
   stayed up rose slightly, from 29.0 % to 31.6 %. Both were measured with a coarser alarm check (every 0.1 s, on after
   one check), never with the served rule (`paper/numbers/mujoco/threshold_retune_lstm21.json`, 100 healthy runs).
@@ -345,6 +372,11 @@ the robot is doing.
   With the safe-policy switch, a false alarm stops the robot: in the main test 28.6 % of healthy robots stood still
   for the rest of the run. Letting the robot walk again 3 s after the alarm ended prevented only 20.3 % of the falls
   instead of 46.4 % (exploratory), because many faults were still there.
+- **False alarms on the real robot.** In the one shadow session on a real Go2 that walked with no fault, CAUTION went
+  off 669 times per hour and IMMINENT 19.8 times per hour (`real_robot/results/shadow_report.txt`). For an operator,
+  this means that a reaction wired to CAUTION, such as the safe-policy switch, would stop a healthy robot in 86.8 % of
+  20 s pieces of walk-stop-turn driving by remote, and the operator would have to restart it each time. So on a real
+  robot the alarms should only be logged (shadow mode) until the model is retrained with varied commands.
 - **Wrong inputs.** The model expects 21 sensor values in a fixed order and fixed units. Joint angles sent as offsets,
   or gravity in m/s², produce a warning, and a rate other than 50 Hz is rejected. Joints in the wrong order cannot be
   detected while walking: with the front legs swapped left and right, no warning appears and 33 of 60 first-alarm times
@@ -364,9 +396,17 @@ the robot is doing.
   switching to the safe policy and standing still, and keep stronger reactions, such as the crouch, for IMMINENT.
   The stop is only worth it where a stop is cheap, as on a supervised robot: in the main test it stopped at most 46
   healthy robots (28.6 %) for the rest of the run, against 64 falls prevented, which meets the stand-still condition;
-  counting faulty robots too, it stopped 72 of the 162 robots that would have stayed up.
+  counting faulty robots too, it stopped 72 of the 162 robots that would have stayed up. On a real robot this holds
+  for now only in steady walking (next point).
+- **Do not wire the alarms to an action on a robot driven with starts and stops** until the model is retrained with
+  varied commands (standing, starts, stops and speed changes). On the real Go2 such driving gave 669 CAUTION and 19.8
+  IMMINENT false alarms per hour. In steady walking no false alarm was seen, but in 30 s only. Re-tuning alone would
+  need a CAUTION line of about 0.71 instead of 0.208 for 12.6 % of the 20 s pieces to be alarmed; 12.6 % is lstm21's
+  mean over its 5 seeds on healthy Isaac runs (`paper/numbers/mujoco/mujoco_zero_shot.txt`, line 30). This is
+  preliminary: it rests on 53 pieces, and about 100 are needed (`real_robot/results/shadow_report.txt`).
 - **Keep the current practice** (the operator's judgement and recovery after a fall) for heavy loads, where most falls
-  are sinking falls and IMMINENT warns only 36.5 % of them, and on a new robot or floor until the re-tuning is done.
+  are sinking falls and IMMINENT warns only 36.5 % of them, on a real robot driven with starts and stops, and on a new
+  robot or floor until the re-tuning is done.
 - **Withdraw the recommendation** if, after re-tuning on the real robot, IMMINENT alarms more than 2 % of healthy walks
   or more than 20 % of faulty robots that stay up, or if the reaction wired to the alarms causes as many falls as it
   prevents. These are the conditions in [What counts as success](#what-counts-as-success). The 20 % budget already
@@ -425,6 +465,7 @@ go2-fall-countdown/
 │   └── numbers/                result summaries: isaac/ mujoco/ studies/ reflex/
 ├── docs/                    result write-ups (matched alarm, plain classifier), effort, review log, sources, policy_switch/
 ├── prereg/                  study plans and hashes of the study files (*.sha256)
+├── real_robot/              real-robot shadow test: recorder, scoring scripts, results (raw recordings not in git)
 ├── archive/old_project/     reference copies from the earlier fall-prediction project
 ├── serving/                 5. API (FastAPI), model card, latency
 ├── src/go2countdown/        serving: input checks and output logic
@@ -510,8 +551,10 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 - [x] MuJoCo zero-shot sim-to-sim, fall-type analysis, training on both simulators
 - [x] Warning time, CPU speed, alarm-triggered reflex
 - [x] Serving layer: API, web page, Docker, tests, model card
-- [ ] Real-robot test (shadow mode first, then safe pushes, slips and falls). **Not measured:** sim-to-real shift.
-      The constraints we can report today are latency, false-alarm cost and sim-to-sim shift.
+- [x] Real-robot shadow session: one exploratory session, false alarms only
+      ([docs/REAL_ROBOT_SHADOW_RESULT.md](docs/REAL_ROBOT_SHADOW_RESULT.md))
+- [ ] Real-robot test of the warnings (safe pushes, slips and falls), after retraining with varied commands.
+      **Not measured:** whether real falls are warned, and the step time on the Go2's own computer.
 - [ ] Paper
 
 ## References

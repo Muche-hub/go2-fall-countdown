@@ -68,7 +68,8 @@ CARD = {
                       "fall_0.5_to_1.0s_ahead_said_not_likely_%": 53.3},
     },
     "notes": [
-        "simulation only; not tested on the real robot",
+        "simulation, plus one exploratory real-robot shadow session that checks false alarms only "
+        "(docs/REAL_ROBOT_SHADOW_RESULT.md)",
         "this model was trained after the locked test set was first opened",
         "the countdown is rough; the chances and the alarms are the main output",
         "the API takes sensor data only, no labels such as the fall time",

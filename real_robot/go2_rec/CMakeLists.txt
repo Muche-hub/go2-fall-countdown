@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.5)
+project(go2_rec)
+set(CMAKE_CXX_STANDARD 17)
+find_package(unitree_sdk2 REQUIRED)
+add_executable(go2_rec rec.cpp)
+target_link_libraries(go2_rec unitree_sdk2)

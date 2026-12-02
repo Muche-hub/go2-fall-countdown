@@ -436,7 +436,7 @@ Three sources, each computed differently (read in the code):
 - Mock-review fixes (Rakan, 2 Dec 2026, branch `review-fixes`; the 2 Dec rows of `docs/review_log.md`):
   - the HTTP latency is quoted from the two committed runs in `serving/latency.txt` (median 7.77 and 7.80 ms, p99 8.98 and 9.44 ms). This replaces "p99 about 9 to 12 ms" in Step 8 and m7 above, because the review probes are not in the repository;
   - a late HTTP answer is treated like a missing sample (hold up to 0.1 s, then hand over); not tested;
-  - README success row 5, the stand-still cost: 64 falls prevented against at most 46 healthy robots stopped (28.6 % of at most 162 robots that stayed up); not met if all 72 stopped robots that would have stayed up are counted;
+  - README success row 5, the stand-still cost: 64 falls prevented against at most 46 healthy robots stopped (28.6 % of at most 162 robots that stayed up); not met if all 72 stopped robots that would have stayed up are counted; 34 of 119 since PR #21 (see Open decisions);
   - the withdraw conditions include IMMINENT above 20 % of faulty robots that stay up after re-tuning.
 - Final README pass (Rakan, 2 Dec 2026, branch `final-readme`; the 2 Dec rows of `docs/review_log.md` from the source files on):
   - Muche's lstm21_s0 result files are in `serving/numbers/lstm21_s0/`: report_test.txt, operating.json and metrics_test.json byte-identical to the handoff (md5), config.json with one edit (the cache path);
@@ -450,6 +450,6 @@ Three sources, each computed differently (read in the code):
 
 ## Open decisions (do not guess)
 
-- Muche gave his OK on 2 Dec 2026: the served model's Isaac result files are in `serving/numbers/lstm21_s0/` (see its README.md). Still open: no committed file gives the number of healthy robots in the policy-switch main test (seed 9303), so README row 5 keeps the bound (at most 46).
-- Waiting for Muche (2 Dec 2026): why bracing at CAUTION counts 269 falls and not 279 (`paper/numbers/reflex/reflex_lstm21_summary.txt:10`). No committed file says; the README is unchanged.
+- Muche gave his OK on 2 Dec 2026: the served model's Isaac result files are in `serving/numbers/lstm21_s0/` (see its README.md). Closed on 2 Dec 2026 (branch `followup-21`): PR #21 adds the number of healthy robots in the policy-switch main test (seed 9303): healthy 119, and 28.6 % of them stopped (`results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, lines 3 and 24), so README row 5 gives 34 of 119 (28.6 %) in place of the bound.
+- Closed on 2 Dec 2026: why bracing at CAUTION counts 269 falls and not 279 (`paper/numbers/reflex/reflex_lstm21_summary.txt:10`). Muche's explanation is in `docs/NOTE_brace_269.md` (likely, not proven run by run); the README cites it where it gives the 62 prevented.
 - The 23 Nov review is done; its notes (`.scratch/review/REVIEW.md`) stayed outside the repository. Fixes m7 and m8 were committed on the branch `serving-fixes`, which has since been merged into main.

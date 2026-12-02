@@ -1,0 +1,22 @@
+
+20261202_161115_p15998_stand01.csv: 36 CAUTION alarms in 410 s
+  robot was doing: {'start': 13, 'speed change': 7, 'stop': 4, 'turn (usually right after a stop)': 12}
+  alarms per 20 s piece: [1, 0, 0, 2, 3, 3, 1, 3, 0, 0, 1, 4, 1, 8, 1, 1, 5, 2, 0, 0]
+  steady walking: 3 stretches, 2.4 s, alarm onsets 0, alarm on 0.0% of it
+
+20261202_162008_p15998_flat01.csv: 52 CAUTION alarms in 226 s
+  robot was doing: {'start': 11, 'turn (usually right after a stop)': 32, 'stop': 6, 'speed change': 3}
+  alarms per 20 s piece: [3, 4, 0, 2, 6, 4, 8, 4, 7, 8, 6]
+  steady walking: 2 stretches, 3.5 s, alarm onsets 0, alarm on 0.0% of it
+
+20261202_162619_p15998_flat02.csv: 69 CAUTION alarms in 227 s
+  robot was doing: {'start': 9, 'stop': 12, 'turn (usually right after a stop)': 47, 'speed change': 1}
+  alarms per 20 s piece: [8, 8, 9, 1, 5, 4, 8, 5, 5, 10, 7]
+  steady walking: 7 stretches, 9.2 s, alarm onsets 0, alarm on 0.0% of it
+
+20261202_163147_p15998_turn01.csv: 46 CAUTION alarms in 229 s
+  robot was doing: {'start': 8, 'turn (usually right after a stop)': 23, 'stop': 9, 'standing': 1, 'steady walk': 1, 'speed change': 4}
+  alarms per 20 s piece: [6, 7, 2, 6, 3, 2, 3, 3, 5, 3, 7]
+  steady walking: 8 stretches, 14.5 s, alarm onsets 0, alarm on 0.0% of it
+
+ALL STEADY WALKING: 20 stretches, 30 s; alarm onsets 0; alarm on 0.0% of the time; F(3 s) median 0.04, 90th percentile 0.08

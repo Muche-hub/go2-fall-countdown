@@ -501,6 +501,12 @@ m02125, 1.0 s before the fall), the 3 s chance at the next step drops from 0.461
 warning before the fall changed in any of the 20 placements, but in 3 of them the CAUTION state differed at 1 to 8 steps
 (at most 0.16 s), and the chances are not as stable as we expected.
 
+R13 is PASS by the rule fixed before the run: at most 5 of the 30 runs may have a first alarm that moves by more than
+0.1 s, and 2 did. The rule counts runs, not how far an alarm moves, and one move is large. In m00162 (fault from
+4.375 s, fall at 11.40 s), IMMINENT came at 5.52 s instead of 11.32 s. With the safe-policy switch, CAUTION at 5.46 s
+would already have stopped the robot, and the crouch would start 5.88 s before this run's fall instead of 0.08 s.
+Whether that early crouch helps or hurts was not simulated.
+
 **What this means for a robot integration:**
 - **Never send a missing sample as NaN.** The API is right to refuse it, but one refused sample leaves the robot without
   a prediction for 2.08 s, and in our 10 falls that cost every IMMINENT warning (R10).
@@ -540,14 +546,21 @@ From serving/latency.txt ("after 1"; Apple M3 Pro laptop, 23 Nov 2026; the API c
 A second run ("after 2") gave HTTP a median of 7.80 ms, a p99 of 9.44 ms and 0 calls over 20 ms.
 During the review on 23 Nov 2026, three shorter probes (50 warm-up calls, then 500 timed calls each,
 on windows from three runs) gave a median of 7.48 to 7.62 ms and a p99 of 8.97, 10.72 and 11.68 ms.
-One of those calls took 30.9 ms.
+One of those calls took 30.9 ms. The probe script and its output were kept outside the repository, so
+these numbers cannot be checked from the files here.
 
 **How to read this.** The 20 ms budget is met in-process: if the predictor ran on the robot itself, it
 would run in numpy without HTTP, and `window_step` takes about 4 ms. HTTP through Docker Desktop on a
-laptop is the demonstration setup. With `OPENBLAS_NUM_THREADS=1`, its median is about 7.5 to 7.8 ms
-and its p99 about 9 to 12 ms across runs, and an occasional single call still takes more than 20 ms.
-The model alone takes about 2 ms here; `mujoco/speed_test.py` measured 2.94 ms on an Intel i7-14650HX
-with one thread.
+laptop is the demonstration setup. With `OPENBLAS_NUM_THREADS=1`, the two committed runs gave a median
+of 7.77 and 7.80 ms, a p99 of 8.98 and 9.44 ms and no call over 20 ms; the probes above suggest that an
+occasional single call can still take more than 20 ms. The model alone takes about 2 ms here;
+`mujoco/speed_test.py` measured 2.94 ms on an Intel i7-14650HX with one thread (the ≈ 3 ms in the
+README's Highlights).
+
+**A late answer.** On the robot, the model should run in-process (about 4 ms). Over HTTP, a late
+answer should be treated like a missing sample: keep the last answer for up to 5 steps (0.1 s); if
+more than 5 answers in a row are late, mark the predictor as unavailable and leave the decision to the
+operator and the walking controller, as in [Reliability](#reliability). This has not been tested.
 
 **The OPENBLAS_NUM_THREADS experiment.** Without the setting, numpy in the container used several
 threads for these tiny matrices. Two runs gave an HTTP median of about 14.2 to 14.6 ms, a p99 of

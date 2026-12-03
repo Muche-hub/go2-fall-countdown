@@ -126,11 +126,18 @@ result files.
 
 | Condition | Why it matters | Served model, Isaac locked test | Served model, MuJoCo |
 |---|---|---|---|
-| IMMINENT alarms at most 2 % of healthy runs | a reflex on a healthy robot costs a stop, or even a fall | 0.0 % (met) | 0.0 % (met) |
-| IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met) | 23.1 % (not met) |
+| IMMINENT alarms at most 2 % of healthy runs | a reflex on a healthy robot costs a stop, or even a fall | 0.0 % (met; 0 of 1,128, 95 % CI 0 to 0.33 %) | 0.0 % (met; 0 of 1,134, 95 % CI 0 to 0.32 %) |
+| IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met; 117 of 593, 95 % CI 16.6 to 23.2 %) | 23.1 % (not met; 105 of 455, 95 % CI 19.3 to 27.2 %) |
 | CAUTION warns more than half of the falls at least 0.5 s ahead | in the reflex test, bracing with a perfect warning 0.5 s ahead prevents about as many falls as 1 s ahead (28.3 % and 26.9 %), so 0.5 s is enough for that reaction | 90.8 % (met) | not computed with the served rule |
 | An alarm-triggered reaction prevents more falls than it causes | this is the outcome a user cares about | not run | combined reflex: 53 prevented, 21 caused, p < 0.001; safe-policy switch: 64 prevented, 11 caused, p < 0.001 (met) |
-| The reaction wired to CAUTION prevents at least as many falls as the healthy robots it stops for the rest of the run | on a supervised robot a false stop costs a restart by the operator, a fall costs damage and a restart; so if the switch prevents at least as many falls as healthy robots it stops, it is worth using even when a stop is counted as costly as a fall | not run | safe-policy switch: 64 falls prevented, 34 of 119 healthy robots stopped (28.6 %) (met) |
+| The reaction wired to CAUTION prevents at least as many falls as the healthy robots it stops for the rest of the run | on a supervised robot a false stop costs a restart by the operator, a fall costs damage and a restart; so if the switch prevents at least as many falls as healthy robots it stops, it is worth using even when a stop is counted as costly as a fall | not run | safe-policy switch: 64 falls prevented, 34 of 119 healthy robots stopped (28.6 %): met at the test's mix (181 of 300 robots with a fault); it holds only while at least 44.7 % of the robots have a fault; with rarer faults the stops outnumber the falls prevented |
+
+Rows 1 and 2 give exact 95 % confidence intervals (Clopper-Pearson). The MuJoCo result file stores percentages only, so
+its counts (1,134 healthy runs, 455 faulty runs that stayed up) are recovered from the five seeds' percentages and
+checked against the 2,879 MuJoCo episodes. Both intervals of row 2 contain the 20 % budget, so "met" (Isaac) and "not
+met" (MuJoCo) are not firm. Row 5's break-even keeps the test's rates per robot: 34 of 119 healthy robots stopped, and
+64 falls prevented among 181 robots with a fault. The intervals, the counts and the break-even come from
+`scripts/checks/success_numbers.py`, which prints each input with its file and line.
 
 On the real robot, row 1 is not met in the one shadow session: IMMINENT went off in 11.3 % of the 20 s pieces of
 walking with no fault (pieces, not runs; `real_robot/results/shadow_report.txt`). The other rows need faults or falls,
@@ -426,9 +433,11 @@ the robot is doing.
   shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action, such as
   switching to the safe policy and standing still, and keep stronger reactions, such as the crouch, for IMMINENT.
   The stop is only worth it where a stop is cheap, as on a supervised robot: in the main test it stopped 34 of 119
-  healthy robots (28.6 %) for the rest of the run, against 64 falls prevented, which meets the stand-still condition;
-  counting faulty robots too, it stopped 72 of the 162 robots that would have stayed up. On a real robot this holds
-  for now only in steady walking (next point).
+  healthy robots (28.6 %) for the rest of the run, against 64 falls prevented, which meets the stand-still condition
+  at the test's mix (181 of 300 robots with a fault); counting faulty robots too, it stopped 72 of the 162 robots
+  that would have stayed up. So switch to the safe policy where faults are likely (rough ground or a known weak
+  motor) or where a stop costs much less than a fall; with faults as rare as in normal use, most stops would hit
+  healthy robots. On a real robot this holds for now only in steady walking (next point).
 - **Do not wire the alarms to an action on a robot driven with starts and stops** until the model is retrained with
   varied commands (standing, starts, stops and speed changes). On the real Go2 such driving gave 669 CAUTION and 19.8
   IMMINENT false alarms per hour. In steady walking no false alarm was seen, but in 30 s only. Re-tuning alone would

@@ -90,7 +90,8 @@ def rate_of(t):
 def read_upload(file):
     """Read an uploaded run in the fixtures' format: t, x and signals, fall_time optional.
 
-    Returns (groups, t, fall_time, has_fall_time). Raises ValueError with a clear reason.
+    Returns (groups, t, fall_time, has_fall_time, t_start), with t and fall_time counted from the file's first
+    sample, and t_start the file's own first time. Raises ValueError with a clear reason.
     """
     # an .npz file is a zip archive; checked first because numpy's error for other files is unclear
     if not zipfile.is_zipfile(file):
@@ -108,7 +109,14 @@ def read_upload(file):
     file.seek(0)
     groups, t = data.load_run(file)
     rate_of(t)  # fails early on a broken time axis
-    return groups, t, fall_time, has_fall_time
+    # the API and output.warning_time count time from the first sample, so a file whose time does not start
+    # at 0 (for example a piece cut from a longer run) is moved to start at 0, together with its fall_time
+    t_start = float(t[0])
+    if t_start != 0:
+        t = t - t_start
+        if fall_time is not None:
+            fall_time -= t_start
+    return groups, t, fall_time, has_fall_time, t_start
 
 
 def fixture_runs():
@@ -324,10 +332,12 @@ else:
         st.stop()
     run_name = "upload " + upload.name
     try:
-        groups, t, fall_time, has_fall_time = read_upload(upload)
+        groups, t, fall_time, has_fall_time, t_start = read_upload(upload)
     except (ValueError, KeyError, zipfile.BadZipFile) as e:
         st.error(f"Could not read {upload.name}: {e}")
         st.stop()
+    if t_start != 0:
+        st.caption(f"Time re-based: the file starts at {t_start:.2f} s.")
     cause_start, cause_missing = None, "not in file"  # the file format has no fault start
     fall = fall_time if fall_time is not None and math.isfinite(fall_time) else None
     # fall_time is NaN when the robot stayed up, so only a missing fall_time is "not in file"

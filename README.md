@@ -35,8 +35,17 @@ python3.14 -m venv .venv
 PYTHONPATH=src:mujoco .venv/bin/python scripts/start_here.py
 ```
 Expected: three MATCH lines, then 3 of 3 MATCH.
-- **Representative case, m02125** (push on rough ground): the robot falls at 7.02 s; CAUTION comes at 6.12 s and
-  IMMINENT at 6.32 s, 0.90 s and 0.70 s before the fall. Baseline: no per-run tilt-rule result is in the repository;
+Without Python 3.14 (the script needs only numpy; run here only with Python 3.14.10 and numpy 2.3.5):
+```bash
+python3 -m venv .venv-min
+.venv-min/bin/pip install numpy
+.venv-min/bin/python scripts/start_here.py
+```
+- **Example case, m02125** (push on rough ground): the robot falls at 7.02 s; CAUTION comes at 6.12 s and
+  IMMINENT at 6.32 s, 0.90 s and 0.70 s before the fall. Among the ten test falls its IMMINENT warning is the longest
+  (the six others with one: 0.02 to 0.18 s; three have none), and its CAUTION warning, 0.90 s, is in the middle of
+  the ten (median 1.11 s, range 0.16 to 3.00 s); `scripts/start_here.py` prints all ten.
+  Baseline: no per-run tilt-rule result is in the repository;
   over all MuJoCo runs the tilt rule's median warning is 0.604 s at CAUTION and 0.094 s at IMMINENT, against 1.56 s
   and 0.38 s for the served model, but the tilt rule's CAUTION alarms fewer healthy runs: 12.5 % (mean of its 5 seeds)
   against 26.4 % (`paper/numbers/mujoco/mujoco_zero_shot.json`).
@@ -126,11 +135,18 @@ result files.
 
 | Condition | Why it matters | Served model, Isaac locked test | Served model, MuJoCo |
 |---|---|---|---|
-| IMMINENT alarms at most 2 % of healthy runs | a reflex on a healthy robot costs a stop, or even a fall | 0.0 % (met) | 0.0 % (met) |
-| IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met) | 23.1 % (not met) |
+| IMMINENT alarms at most 2 % of healthy runs | a reflex on a healthy robot costs a stop, or even a fall | 0.0 % (met; 0 of 1,128, 95 % CI 0 to 0.33 %) | 0.0 % (met; 0 of 1,134, 95 % CI 0 to 0.32 %) |
+| IMMINENT alarms at most 20 % of faulty robots that stay up | the same cost on a robot that would have recovered | 19.7 % (met; 117 of 593, 95 % CI 16.6 to 23.2 %) | 23.1 % (not met; 105 of 455, 95 % CI 19.3 to 27.2 %) |
 | CAUTION warns more than half of the falls at least 0.5 s ahead | in the reflex test, bracing with a perfect warning 0.5 s ahead prevents about as many falls as 1 s ahead (28.3 % and 26.9 %), so 0.5 s is enough for that reaction | 90.8 % (met) | not computed with the served rule |
 | An alarm-triggered reaction prevents more falls than it causes | this is the outcome a user cares about | not run | combined reflex: 53 prevented, 21 caused, p < 0.001; safe-policy switch: 64 prevented, 11 caused, p < 0.001 (met) |
-| The reaction wired to CAUTION prevents at least as many falls as the healthy robots it stops for the rest of the run | on a supervised robot a false stop costs a restart by the operator, a fall costs damage and a restart; so if the switch prevents at least as many falls as healthy robots it stops, it is worth using even when a stop is counted as costly as a fall | not run | safe-policy switch: 64 falls prevented, 34 of 119 healthy robots stopped (28.6 %) (met) |
+| The reaction wired to CAUTION prevents at least as many falls as the healthy robots it stops for the rest of the run | on a supervised robot a false stop costs a restart by the operator, a fall costs damage and a restart; so if the switch prevents at least as many falls as healthy robots it stops, it is worth using even when a stop is counted as costly as a fall | not run | safe-policy switch: 64 falls prevented, 34 of 119 healthy robots stopped (28.6 %): met at the test's mix (181 of 300 robots with a fault); it holds only while at least 44.7 % of the robots have a fault; with rarer faults the stops outnumber the falls prevented |
+
+Rows 1 and 2 give exact 95 % confidence intervals (Clopper-Pearson). The MuJoCo result file stores percentages only, so
+its counts (1,134 healthy runs, 455 faulty runs that stayed up) are recovered from the five seeds' percentages and
+checked against the 2,879 MuJoCo episodes. Both intervals of row 2 contain the 20 % budget, so "met" (Isaac) and "not
+met" (MuJoCo) are not firm. Row 5's break-even keeps the test's rates per robot: 34 of 119 healthy robots stopped, and
+64 falls prevented among 181 robots with a fault. The intervals, the counts and the break-even come from
+`scripts/checks/success_numbers.py`, which prints each input with its file and line.
 
 On the real robot, row 1 is not met in the one shadow session: IMMINENT went off in 11.3 % of the 20 s pieces of
 walking with no fault (pieces, not runs; `real_robot/results/shadow_report.txt`). The other rows need faults or falls,
@@ -207,16 +223,18 @@ Locked Isaac test, 5 seeds, mean. Every model's alarm thresholds are its own, ch
 IMMINENT: most falls caught with ≤ 2 % healthy and ≤ 20 % faulty-survivor alarms), so the realised costs differ. A
 comparison at the same false-alarm rate (2, 5 and 10 % of healthy runs, thresholds set on validation, post hoc) is in
 `docs/MATCHED_ALARM_RESULT.md`: LSTM and TCN are about equal and both warn earlier than logistic regression and the
-tilt rule. Source: `paper/numbers/isaac/final_test.csv`, `stats_test.json`.
+tilt rule. Sources: AUROC 1 s, AP 1 s (average precision) and C-index from `paper/numbers/isaac/stats_test.json`, which
+scores every 5th step (`paper/numbers/isaac/final_test.csv` scores every step and gives the tilt rule an AUROC 1 s of
+0.841); the Isaac alarm columns from `paper/numbers/isaac/final_test.csv`.
 
-| Model | AUROC 1 s | C-index | CAUTION: healthy alarmed | CAUTION: false alarms / h | IMMINENT: falls warned | MuJoCo: AUROC 1 s | MuJoCo: healthy alarmed (CAUTION) |
-|---|---|---|---|---|---|---|---|
-| LSTM (lstm33) | 0.955 | 0.791 | 10.0 % | 23.9 | 93.2 % | 0.940 | 14.8 % |
-| TCN | 0.956 | 0.791 | 4.3 % | 9.5 | 94.5 % | 0.940 | 16.3 % |
-| MLP | 0.936 | 0.735 | 4.5 % | 10.9 | 96.1 % | 0.873 | 47.1 % |
-| Logistic regression | 0.896 | 0.696 | 17.3 % | 55.4 | 81.3 % | 0.888 | 33.2 % |
-| Tilt rule (2 features) | 0.840 | 0.603 | 9.7 % | 42.4 | 86.2 % | 0.833 | 12.5 % |
-| lstm21 (robot) | 0.954 | — | 12.6 % | — | 93.3 % | 0.939 | 22.1 % |
+| Model | AUROC 1 s | AP 1 s | C-index | CAUTION: healthy alarmed | CAUTION: false alarms / h | IMMINENT: falls warned | MuJoCo: AUROC 1 s | MuJoCo: healthy alarmed (CAUTION) |
+|---|---|---|---|---|---|---|---|---|
+| LSTM (lstm33) | 0.955 | 0.620 | 0.791 | 10.0 % | 23.9 | 93.2 % | 0.940 | 14.8 % |
+| TCN | 0.956 | 0.625 | 0.791 | 4.3 % | 9.5 | 94.5 % | 0.940 | 16.3 % |
+| MLP | 0.936 | 0.596 | 0.735 | 4.5 % | 10.9 | 96.1 % | 0.873 | 47.1 % |
+| Logistic regression | 0.896 | 0.424 | 0.696 | 17.3 % | 55.4 | 81.3 % | 0.888 | 33.2 % |
+| Tilt rule (2 features) | 0.840 | 0.332 | 0.603 | 9.7 % | 42.4 | 86.2 % | 0.833 | 12.5 % |
+| lstm21 (robot) | 0.954 | — | — | 12.6 % | — | 93.3 % | 0.939 | 22.1 % |
 
 How to read it:
 - **LSTM and TCN are statistically tied** (AUROC 1 s: difference −0.001, p = 0.12). The TCN has fewer CAUTION false
@@ -227,7 +245,10 @@ How to read it:
   and tested with noise (`stats_test_noisy_noise1.json`), they tie (0.956 vs 0.955, p = 0.11).
 - **The argument for a sequence model is robustness**, not in-distribution ranking: under the shift to MuJoCo the MLP
   falls to 0.873 and alarms 47 % of healthy runs. The logistic-regression and tilt-rule baselines are clearly worse everywhere.
-- For the robot-only LSTM (lstm21), no paired significance test against the other models has been saved.
+- For the robot-only LSTM (lstm21), paired tests against the main LSTM are saved for MuJoCo only
+  (`paper/numbers/mujoco/stats_mujoco.json`, 5 seeds each, 200 bootstrap draws of episodes): AUROC 1 s 0.939 vs 0.940
+  (p = 0.43), but AP 1 s 0.556 vs 0.571 (p < 0.01: none of the 200 draws). No paired test on the Isaac test set is
+  saved.
 
 ## How it works
 
@@ -295,7 +316,10 @@ example test data used in model selection or train and test data that are not in
 papers across 17 fields [18]. So the data are split by whole episodes (`train/prepare.py`, line 11), the test set is a
 separate recording, and every reuse of it is listed below.
 - The **main LSTM and logistic regression were scored once**, at the git tag `locked-test-done`, with every choice
-  (thresholds, hyper-parameters) fixed on validation first (tag `final-val`).
+  (thresholds, hyper-parameters) fixed on validation first (tag `final-val`). Git cannot show this order, because the
+  first commits came after the work was done (the first six, from the first code to the test results, within 3 h 13 min
+  on 18 Nov; the two tags 14 min apart); it does show that the results table committed with the test results held only
+  the LSTM and logistic regression (`git show 5af7d8d:paper_results/final_test.csv`).
 - **Every other model was trained afterwards and scored on the same set**: MLP, TCN, tilt rule, the sensor ablation,
   leave-one-out, robust-training, sensor-corruption and matched-condition runs, and the deployment models including
   lstm21. Their choices were made on validation only, but their test numbers are **not first looks**.
@@ -364,8 +388,8 @@ checks false alarms only; whether real falls are warned in time is not measured.
   - as a warning layer on a supervised Go2 at 50 Hz;
   - on a real robot, for now only in steady walking: in the shadow session no false alarm came in 30 s of steady
     walking, but many came with starts and stops (above);
-  - with the model running on the robot (about 4 ms per step, measured on a laptop) or over a local network
-    (HTTP p99 8.98 and 9.44 ms on a laptop in the committed runs, inside the 20 ms step);
+  - with the model running on the robot (about 4 ms per step, measured on a laptop) or behind the HTTP API (p99 8.98
+    and 9.44 ms in the committed runs, inside the 20 ms step, measured on one laptop's loopback, never over a network);
   - with CAUTION wired to a gentle action, such as the safe policy, switched within about 100 ms;
   - on a new robot or floor only after the thresholds are re-tuned in shadow mode.
 
@@ -426,9 +450,11 @@ the robot is doing.
   shadow mode (predictions only, no actions) on about 100 healthy walks. Wire CAUTION to a gentle action, such as
   switching to the safe policy and standing still, and keep stronger reactions, such as the crouch, for IMMINENT.
   The stop is only worth it where a stop is cheap, as on a supervised robot: in the main test it stopped 34 of 119
-  healthy robots (28.6 %) for the rest of the run, against 64 falls prevented, which meets the stand-still condition;
-  counting faulty robots too, it stopped 72 of the 162 robots that would have stayed up. On a real robot this holds
-  for now only in steady walking (next point).
+  healthy robots (28.6 %) for the rest of the run, against 64 falls prevented, which meets the stand-still condition
+  at the test's mix (181 of 300 robots with a fault); counting faulty robots too, it stopped 72 of the 162 robots
+  that would have stayed up. So switch to the safe policy where faults are likely (rough ground or a known weak
+  motor) or where a stop costs much less than a fall; with faults as rare as in normal use, most stops would hit
+  healthy robots. On a real robot this holds for now only in steady walking (next point).
 - **Do not wire the alarms to an action on a robot driven with starts and stops** until the model is retrained with
   varied commands (standing, starts, stops and speed changes). On the real Go2 such driving gave 669 CAUTION and 19.8
   IMMINENT false alarms per hour. In steady walking no false alarm was seen, but in 30 s only. Re-tuning alone would
@@ -459,7 +485,8 @@ As a follow-up (commit 6b248a4) we combined them: stop at CAUTION, and brace onl
 
 The second follow-up replaced the hand-made reaction with a trained one, as Dr. Hussein had suggested: a safe policy
 fine-tuned in Isaac Lab (`isaac/safe_policy/`). A first rule that let the robot walk again 1 s after the alarm did not
-beat the hand-made reflex (seed 9302), so the final design keeps the safe policy on. Tested once on a new seed, with a
+beat the hand-made reflex (seed 9302; a note only, no result file: `docs/policy_switch/REVIEW_RESPONSE.md`, point G),
+so the final design keeps the safe policy on. Tested once on a new seed, with a
 plan written before the run (dated 29 Nov, committed 1 Dec), it prevented 64 falls and caused 11, and it saved more
 falls than the combined reflex (48 episodes saved only by the switch, 5 only by the reflex; p < 0.001).
 
@@ -503,7 +530,7 @@ go2-fall-countdown/
 ├── serving/                 5. API (FastAPI), model card, latency
 ├── src/go2countdown/        serving: input checks and output logic
 ├── ui/                      serving: Streamlit page
-├── tests/                   serving: 89 tests and 30 test episodes
+├── tests/                   89 serving tests (163 in all) and 30 test episodes
 ├── scripts/                 serving: container checks, latency measurement, test-fixture builder
 ├── models/lstm21.npz        the served predictor (md5 42624dbb076dc2318a160e8432cd000d)
 ├── Dockerfile.api, Dockerfile.ui, docker-compose.yml, requirements-*.txt, pyproject.toml
@@ -568,7 +595,8 @@ python3 mujoco/warning_time.py; python3 mujoco/speed_test.py --threads 1; python
 bash train/experiments/overnight_wide.sh    # 33 vs 64 signals
 bash train/experiments/run_both.sh          # train on both simulators
 python3 mujoco/reflex_test.py               # alarm-triggered reflex, paired episodes
-python3 mujoco/reflex_mcnemar.py            # paired tests on the reflex episodes
+python3 mujoco/reflex_mcnemar.py            # paired tests on the reflex episodes; needs the per-episode rows
+                                            # (results/reflex/reflex_lstm21_rows.csv), which are not in the repository
 python3 mujoco/paper_figs.py                # figures 15-18
 python3 tools/collect_paper.py              # copy the summaries into paper/numbers/
 
@@ -597,7 +625,7 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 3. NExT Lab, University of Melbourne. Robot Dog (Unitree Go2): advanced operations. https://ms-kb.msd.unimelb.edu.au/next-lab/robotics/robotic-dog/advanced-operations
 4. C. G. Atkeson et al. What happened at the DARPA Robotics Challenge finals. In *The DARPA Robotics Challenge Finals: Humanoid Robots to the Rescue*, Springer Tracts in Advanced Robotics 121, 2018.
 5. M. Tranzatto et al. Team CERBERUS wins the DARPA Subterranean Challenge: technical overview and lessons learned. arXiv:2207.04914, 2022.
-6. Unleashing infinite motion: scaling expressive quadrupedal motion via generative video priors. arXiv:2606.28237, 2026.
+6. Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion: scaling expressive quadrupedal motion via generative video priors. arXiv:2606.28237, 2026.
 7. H. Sun, J. Yang, Y. Jia, C. Zhang, X. Yu, C. Wang. Fall prediction, control, and recovery of quadruped robots. *ISA Transactions* 151:86–102, 2024. doi:10.1016/j.isatra.2024.05.039
 8. S. Kalyanakrishnan, A. Goswami. Predicting falls of a humanoid robot through machine learning. *AAAI* 2010. doi:10.1609/aaai.v24i2.18815
 9. S. Dey et al. PrePARE: predictive proprioception for agile failure event detection in robotic exploration of extreme terrains. *IROS* 2022. arXiv:2208.00322
@@ -618,7 +646,7 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 | Data recording (Isaac Lab, MuJoCo), labels, survival model, training, baselines | ✔ | |
 | Statistics, sensor studies, MuJoCo sim-to-sim, reflex test, figures and tables | ✔ | |
 | Proposal poster | ✔ | ✔ |
-| Serving layer: API, web page, Docker, 89 tests, model card, latency | | ✔ |
+| Serving layer: API, web page, Docker, 89 serving tests (163 in all), model card, latency | | ✔ |
 | Reliability record (R1–R16), expected result written before each run: missing samples, restarts, a front-leg swap that cannot be detected while walking | | ✔ |
 | Independent review: README numbers rechecked against the result files; problems reported, with their fixes and documented limits in [docs/review_log.md](docs/review_log.md) | | ✔ |
 | Background research and the README's 18 references ([docs/sources.md](docs/sources.md)) | | ✔ |
@@ -633,4 +661,5 @@ Each author answers questions about their own half and has read the other's.
 - **Muche Abere Workie**, American University of Beirut
 - **Rakan Bou Hatoum Hamadeh**, American University of Beirut
 
-Parts of the code and analysis were developed with the help of Claude (Anthropic); this is disclosed in the paper.
+Parts of the code and analysis were developed with the help of Claude (Anthropic). `CLAUDE.md` is the assistant's
+working log, and the paper will say it too.

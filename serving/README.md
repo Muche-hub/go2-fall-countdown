@@ -253,7 +253,7 @@ from the API. From the serving code, the page only uses `data.load_run`, to read
 
 - **Run.** Pick one of the 30 test runs (labelled with the outcome, terrain and cause from
   tests/data/runs.csv), or upload an `.npz` in the same format: `t`, `x` (21 columns), `signals`,
-  and optionally `fall_time`.
+  and optionally `fall_time`. A file whose `t` does not start at 0, such as a piece cut from a longer run, is moved to start at 0 (`t` and `fall_time` together), and the page says so.
 - **Fall runs.** When the fall time is known, the run is sent to the API only up to the fall, as in
   the reference results. After the fall the robot is already down. A file without a fall time is
   sent whole.
@@ -468,7 +468,7 @@ docker compose down
 | check_ui_pins.py | `pip freeze` in the ui container gives exactly the versions in requirements-ui.txt |
 | check_api_container.py | `/health` and `/model`; on all 30 runs, the chances, status and flags at every step equal the local code and Muche's traces; first alarm times equal runs.csv; two rejected requests; the window called step by step for one run |
 | check_ui_container.py | the page loads at localhost:8501 and 127.0.0.1:8501 and runs with no error, so the page container reaches the API |
-| check_page.py | runs the page with Streamlit's AppTest. The numbers shown for all 30 runs equal values worked out without the API; it also checks the slider, three uploads and four bad uploads. With `--api-down` (nothing listens on port 8999), the page says the API is not reachable. |
+| check_page.py | runs the page with Streamlit's AppTest. The numbers shown for all 30 runs equal values worked out without the API; it also checks the slider, three uploads, a piece of a test run whose time does not start at 0, and four bad uploads. With `--api-down` (nothing listens on port 8999), the page says the API is not reachable. |
 
 check_page.py can also run inside the ui container, with its own packages and the API at
 http://api:8000. The image has no traces, so they are copied in for the check:
@@ -479,8 +479,8 @@ docker compose cp tests/data/traces ui:/app/tests/data/traces
 docker compose exec ui python check_page.py
 ```
 
-On 2 Dec 2026 pytest passed (163 tests, with the one starlette warning). The container checks above
-passed again on 2 Dec 2026, on images built from commit ac158d7, every file in them byte-identical to
+On 3 Dec 2026 pytest passed (163 tests, with the one starlette warning). The container checks above
+passed again on 3 Dec 2026, on images built from commit 85284ca, every file in them byte-identical to
 that commit (md5). Since then the only file in the images that has changed is this one, a text file.
 
 ## Reliability

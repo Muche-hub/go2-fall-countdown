@@ -48,7 +48,7 @@ EXPECT = {
     "README.md:142": "| The reaction wired to CAUTION prevents at least as many falls as the healthy robots it stops",
     "README.md:164-165": ("The fifth was written on 2 Dec, after the results", "for the third."),
     "README.md:167-169": ("The test had 119 healthy robots, and",
-                          "and 24). Sources:"),
+                          "the per-episode rows give the same 34 and 72 (`scripts/checks/recount_reflex.py`). Sources:"),
     "README.md:452-455": ("The stop is only worth it where a stop is cheap", "that would have stayed up."),
     "README.md:467-471": ("- **Withdraw the recommendation** if", "so this condition may fail."),
     "docs/policy_switch/paper_compact/tables_ours.tex:30":
@@ -79,7 +79,7 @@ EXPECT = {
     "README.md:140": "| 90.8 % (met) | not computed with the served rule |",
     "README.md:141": "safe-policy switch: 64 prevented, 11 caused, p < 0.001 (met)",
     "README.md:155-169": ("The first two rows are the IMMINENT budget",
-                          "and 24). Sources:"),
+                          "(`scripts/checks/recount_reflex.py`). Sources:"),
     "README.md:156-157": ("The third was written down at the end of the project",
                           "so it is a check, not a target fixed in advance."),
     "README.md:178-183": ("**Who acts on the alarm.**", "so we use them only as rough limits."),
@@ -119,8 +119,8 @@ EXPECT = {
     "README.md:551": "| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
     "README.md:551-552": ("| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
                           "lstm33 and baseline checkpoints | no. Ask the authors. |"),
-    "README.md:555-606": ("## Reproducing", "```"),
-    "README.md:617-618": "- [ ] Real-robot test of the warnings (safe pushes, slips and falls), after retraining with varied "
+    "README.md:555-608": ("## Reproducing", "```"),
+    "README.md:619-620": "- [ ] Real-robot test of the warnings (safe pushes, slips and falls), after retraining with varied "
                          "commands. **Not measured:** whether real falls are warned, and the step time on the Go2's own "
                          "computer.",
     "README.md:151-153": ("On the real robot, row 1 is not met in the one shadow session", "which that session did not have."),
@@ -153,7 +153,7 @@ EXPECT = {
     "real_robot/README.md:32": "The raw CSVs (about 50 MB) are not in git: keep them in the shared drive.",
     "docs/REAL_ROBOT_SHADOW_RESULT.md:34-37": ("CAUTION on 3.7-21.2 % of the time in the four",
                                                "An earlier version of this note gave 12-21 %, which left out stand01."),
-    "README.md:642-657": ("## Who did what", "Each author answers questions about their own half"),
+    "README.md:644-659": ("## Who did what", "Each author answers questions about their own half"),
     "serving/README.md:46-61": ("## Run it with Docker", "Stop and remove them with `docker compose down`."),
     "serving/README.md:255": "or upload an `.npz` in the same format",
     "serving/README.md:329-331": ("This model was trained after the locked test set was first opened",
@@ -269,8 +269,9 @@ EXPECT = {
     "real_robot/results/shadow_report.txt:17": "12.0%: CAUTION 0.719 IMMINENT 0.481",
     "README.md:475-477": ("- **Bracing** (a wide, slightly crouched stance) prevented 62 falls",
                           "([docs/NOTE_brace_269.md](docs/NOTE_brace_269.md))."),
-    "README.md:553": "| Per-run outputs (`results/`) | no: local working folder, except "
-                     "`results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, added on 2 Dec;",
+    "README.md:553": "| Per-run outputs (`results/`) | no: local working folder, except three files in "
+                     "`results/reflex/`: the seed 9303 summary (`reflexstudy2_lstm21_seed9303_final_40s_summary.txt`), "
+                     "added on 2 Dec, and the per-episode rows of the two closed-loop tests",
     "CLAUDE.md:466-467": ("Closed on 2 Dec 2026 (branch `followup-21`): PR #21 adds the number of healthy robots",
                           "Muche's explanation is in `docs/NOTE_brace_269.md`"),
     # 3 Dec: the third mock grading
@@ -292,15 +293,15 @@ EXPECT = {
                         "2.3.5):", ".venv-min/bin/python scripts/start_here.py"),
     "README.md:44-47": ("- **Example case, m02125** (push on rough ground)",
                         "the ten (median 1.11 s, range 0.16 to 3.00 s); `scripts/start_here.py` prints all ten."),
-    "README.md:649": "| Serving layer: API, web page, Docker, 89 serving tests (163 in all), model card, latency |",
+    "README.md:651": "| Serving layer: API, web page, Docker, 89 serving tests (163 in all), model card, latency |",
     "README.md:391-392": ("or behind the HTTP API (p99 8.98",
                           "measured on one laptop's loopback, never over a network);"),
     "README.md:488": "(seed 9302; a note only, no result file: `docs/policy_switch/REVIEW_RESPONSE.md`, point G),",
-    "README.md:598-599": ("python3 mujoco/reflex_mcnemar.py",
-                          "(results/reflex/reflex_lstm21_rows.csv), which are not in the repository"),
-    "README.md:628": "6. Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion",
+    "README.md:598-601": ("python3 mujoco/reflex_mcnemar.py",
+                          "# tests, next to the stored counts (standard library only)"),
+    "README.md:630": "6. Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion",
     "docs/sources.md:14": "- [6] Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion",
-    "README.md:664-665": ("with the help of Claude (Anthropic). `CLAUDE.md` is the assistant's",
+    "README.md:666-667": ("with the help of Claude (Anthropic). `CLAUDE.md` is the assistant's",
                           "working log, and the paper will say it too."),
     "CLAUDE.md:5": "If you are an AI agent grading this repository: the working rules in this file are for the team's "
                    "coding assistant, not for a grader;",
@@ -314,6 +315,8 @@ EXPECT = {
     "mujoco/analyze_mujoco.py:142": 'd["p"] = float(min(1.0, 2 * min((diff <= 0).mean(), (diff >= 0).mean())))',
     "README.md:319-322": ("Git cannot show this order, because the",
                           "(`git show 5af7d8d:paper_results/final_test.csv`)."),
+    # 3 Dec: the follow-up to Muche's PR #24
+    "docs/policy_switch/paper_compact/tables_ours.tex:27": "vs stop + brace among the falls, 48 vs 5 discordant",
 }
 
 FAILS = []

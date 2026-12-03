@@ -166,7 +166,7 @@ for the third. It counts healthy robots only: a faulty robot that would have sta
 it for a check is not clearly a cost. Counting all 162 robots that would have stayed up, 72 were stopped (44.4 %),
 more than the 64 falls prevented, so the condition is not met on that count. The test had 119 healthy robots, and
 28.6 % of them were stopped: 34 of 119 (`results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, lines 3
-and 24). Sources:
+and 24); the per-episode rows give the same 34 and 72 (`scripts/checks/recount_reflex.py`). Sources:
 - Isaac: [`serving/numbers/lstm21_s0/report_test.txt`](serving/numbers/lstm21_s0/report_test.txt), section 6 (also in
   the model card in [`serving/README.md`](serving/README.md));
 - MuJoCo: `paper/numbers/mujoco/mujoco_zero_shot.json` (index 0);
@@ -550,7 +550,7 @@ paper?** It is in `paper/numbers/` (see `paper/README.md` for which file holds w
 | 30 MuJoCo test episodes with expected alarm times | yes: `tests/data/` |
 | Recorded episodes (Isaac, MuJoCo), caches | no (size). Re-record with the seeds in [Reproducing](#reproducing). |
 | Walking-policy checkpoint `model_15998.pt`, lstm33 and baseline checkpoints | no. Ask the authors. |
-| Per-run outputs (`results/`) | no: local working folder, except `results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, added on 2 Dec; `tools/collect_paper.py` copies the summaries into `paper/numbers/` |
+| Per-run outputs (`results/`) | no: local working folder, except three files in `results/reflex/`: the seed 9303 summary (`reflexstudy2_lstm21_seed9303_final_40s_summary.txt`), added on 2 Dec, and the per-episode rows of the two closed-loop tests (`reflex_lstm21_rows.csv`, `reflexstudy2_lstm21_seed9303_final_40s_rows.csv`), added on 3 Dec; `tools/collect_paper.py` copies the summaries into `paper/numbers/` |
 
 ## Reproducing
 
@@ -596,7 +596,9 @@ bash train/experiments/overnight_wide.sh    # 33 vs 64 signals
 bash train/experiments/run_both.sh          # train on both simulators
 python3 mujoco/reflex_test.py               # alarm-triggered reflex, paired episodes
 python3 mujoco/reflex_mcnemar.py            # paired tests on the reflex episodes; needs the per-episode rows
-                                            # (results/reflex/reflex_lstm21_rows.csv), which are not in the repository
+                                            # (results/reflex/reflex_lstm21_rows.csv)
+python3 scripts/checks/recount_reflex.py    # recounts falls prevented and caused from the rows of both closed-loop
+                                            # tests, next to the stored counts (standard library only)
 python3 mujoco/paper_figs.py                # figures 15-18
 python3 tools/collect_paper.py              # copy the summaries into paper/numbers/
 

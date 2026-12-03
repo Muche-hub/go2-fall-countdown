@@ -70,10 +70,10 @@ EXPECT = {
     "serving/README.md:563-565": ("the two committed runs gave a median",
                                   "occasional single call can still take more than 20 ms."),
     "serving/README.md:569-572": ("**A late answer.**", "This has not been tested."),
-    "serving/README.md:482-484": ("On 2 Dec 2026 pytest passed (163 tests",
+    "serving/README.md:482-484": ("On 3 Dec 2026 pytest passed (163 tests",
                                   "the only file in the images that has changed is this one, a text file."),
     "CLAUDE.md:429": "pytest: 85 passed in 130 s, with the one starlette warning (the count on 25 Nov; 163 tests since",
-    "CLAUDE.md:456": ("- The 23 Nov review is done; its notes (`.scratch/review/REVIEW.md`) stayed outside the repository.",
+    "CLAUDE.md:468": ("- The 23 Nov review is done; its notes (`.scratch/review/REVIEW.md`) stayed outside the repository.",
                       "which has since been merged into main."),
     "scripts/checks/check_reliability.py:58": "batch B task file (30 Nov 2026, kept outside the repository)",
     "README.md:140": "| 90.8 % (met) | not computed with the served rule |",
@@ -271,7 +271,7 @@ EXPECT = {
                           "([docs/NOTE_brace_269.md](docs/NOTE_brace_269.md))."),
     "README.md:553": "| Per-run outputs (`results/`) | no: local working folder, except "
                      "`results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, added on 2 Dec;",
-    "CLAUDE.md:454-455": ("Closed on 2 Dec 2026 (branch `followup-21`): PR #21 adds the number of healthy robots",
+    "CLAUDE.md:466-467": ("Closed on 2 Dec 2026 (branch `followup-21`): PR #21 adds the number of healthy robots",
                           "Muche's explanation is in `docs/NOTE_brace_269.md`"),
     # 3 Dec: the third mock grading
     "ui/app.py:112-119": ("# the API and output.warning_time count time from the first sample",

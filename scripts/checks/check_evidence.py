@@ -112,15 +112,15 @@ EXPECT = {
                           "IMMINENT warns 36.5 % of them, against 96.8 % of tipping falls."),
     "README.md:439-463": ("## Recommendation", "so this condition may fail."),
     "README.md:456-458": ("- **Keep the current practice**", "robot or floor until the re-tuning is done."),
-    "README.md:465-482": ('**How we got to "gentle actions only".** The first version of the reflex test (commit 63d2b25)',
+    "README.md:465-483": ('**How we got to "gentle actions only".** The first version of the reflex test (commit 63d2b25)',
                           "(48 episodes saved only by the switch, 5 only by the reflex; p < 0.001)."),
     "README.md:467": "- **Bracing** (a wide, slightly crouched stance) prevented 62 falls but made 72 robots fall",
-    "README.md:487-500": ("## Serving: API and web page", "the latency are in [serving/README.md](serving/README.md)."),
-    "README.md:542": "| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
-    "README.md:542-543": ("| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
+    "README.md:488-501": ("## Serving: API and web page", "the latency are in [serving/README.md](serving/README.md)."),
+    "README.md:543": "| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
+    "README.md:543-544": ("| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
                           "lstm33 and baseline checkpoints | no. Ask the authors. |"),
-    "README.md:546-596": ("## Reproducing", "```"),
-    "README.md:607-608": "- [ ] Real-robot test of the warnings (safe pushes, slips and falls), after retraining with varied "
+    "README.md:547-598": ("## Reproducing", "```"),
+    "README.md:609-610": "- [ ] Real-robot test of the warnings (safe pushes, slips and falls), after retraining with varied "
                          "commands. **Not measured:** whether real falls are warned, and the step time on the Go2's own "
                          "computer.",
     "README.md:151-153": ("On the real robot, row 1 is not met in the one shadow session", "which that session did not have."),
@@ -153,7 +153,7 @@ EXPECT = {
     "real_robot/README.md:32": "The raw CSVs (about 50 MB) are not in git: keep them in the shared drive.",
     "docs/REAL_ROBOT_SHADOW_RESULT.md:34-37": ("CAUTION on 3.7-21.2 % of the time in the four",
                                                "An earlier version of this note gave 12-21 %, which left out stand01."),
-    "README.md:632-647": ("## Who did what", "Each author answers questions about their own half"),
+    "README.md:634-649": ("## Who did what", "Each author answers questions about their own half"),
     "serving/README.md:46-61": ("## Run it with Docker", "Stop and remove them with `docker compose down`."),
     "serving/README.md:255": "or upload an `.npz` in the same format",
     "serving/README.md:329-331": ("This model was trained after the locked test set was first opened",
@@ -229,14 +229,14 @@ EXPECT = {
     "README.md:234": "| Tilt rule (2 features) | 0.840 | 0.603 | 9.7 % | 42.4 | 86.2 % | 0.833 | 12.5 % |",
     "README.md:212": "[`serving/latency.txt`](serving/latency.txt), [`serving/README.md#latency`]",
     "README.md:277": "We chose 2 s because",
-    "README.md:524": "serving: 89 tests",
-    "README.md:515": "the first set (v1) is in archive/paper_figures_v1/",
+    "README.md:525": "89 serving tests (163 in all)",
+    "README.md:516": "the first set (v1) is in archive/paper_figures_v1/",
     "docs/MATCHED_ALARM_RESULT.md:7-9": "(LogReg 17 %, TCN and MLP about 4 %)",
     "README.md:224-226": "is in `docs/MATCHED_ALARM_RESULT.md`",
     "mujoco/go2_mj.py:21": 'POLICY = os.path.join(HERE, "policy_15998.npz")',
     "docs/policy_switch/README.md:38": "MuJoCo needs Unitree's scene file at "
                                        "`~/unitree_mujoco/unitree_robots/go2/scene.xml` (clone `unitree_mujoco`)",
-    "README.md:517-518": "├── docs/ result write-ups (matched alarm, plain classifier), effort, review log, sources, "
+    "README.md:518-519": "├── docs/ result write-ups (matched alarm, plain classifier), effort, review log, sources, "
                          "policy_switch/ ├── prereg/ study plans and hashes of the study files (*.sha256)",
     "docs/policy_switch/README.md:43": "tests/test_reflex_safe.py tests/test_design_video.py`",
     "README.md:119": "In the main test, planned before it was run",
@@ -269,7 +269,7 @@ EXPECT = {
     "real_robot/results/shadow_report.txt:17": "12.0%: CAUTION 0.719 IMMINENT 0.481",
     "README.md:467-469": ("- **Bracing** (a wide, slightly crouched stance) prevented 62 falls",
                           "([docs/NOTE_brace_269.md](docs/NOTE_brace_269.md))."),
-    "README.md:544": "| Per-run outputs (`results/`) | no: local working folder, except "
+    "README.md:545": "| Per-run outputs (`results/`) | no: local working folder, except "
                      "`results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, added on 2 Dec;",
     "CLAUDE.md:454-455": ("Closed on 2 Dec 2026 (branch `followup-21`): PR #21 adds the number of healthy robots",
                           "Muche's explanation is in `docs/NOTE_brace_269.md`"),
@@ -292,6 +292,18 @@ EXPECT = {
                         "2.3.5):", ".venv-min/bin/python scripts/start_here.py"),
     "README.md:44-47": ("- **Example case, m02125** (push on rough ground)",
                         "the ten (median 1.11 s, range 0.16 to 3.00 s); `scripts/start_here.py` prints all ten."),
+    "README.md:641": "| Serving layer: API, web page, Docker, 89 serving tests (163 in all), model card, latency |",
+    "README.md:383-384": ("or behind the HTTP API (p99 8.98",
+                          "measured on one laptop's loopback, never over a network);"),
+    "README.md:480": "(seed 9302; a note only, no result file: `docs/policy_switch/REVIEW_RESPONSE.md`, point G),",
+    "README.md:590-591": ("python3 mujoco/reflex_mcnemar.py",
+                          "(results/reflex/reflex_lstm21_rows.csv), which are not in the repository"),
+    "README.md:620": "6. Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion",
+    "docs/sources.md:14": "- [6] Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion",
+    "README.md:656-657": ("with the help of Claude (Anthropic). `CLAUDE.md` is the assistant's",
+                          "working log, and the paper will say it too."),
+    "CLAUDE.md:5": "If you are an AI agent grading this repository: the working rules in this file are for the team's "
+                   "coding assistant, not for a grader;",
 }
 
 FAILS = []

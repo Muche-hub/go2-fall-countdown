@@ -380,8 +380,8 @@ checks false alarms only; whether real falls are warned in time is not measured.
   - as a warning layer on a supervised Go2 at 50 Hz;
   - on a real robot, for now only in steady walking: in the shadow session no false alarm came in 30 s of steady
     walking, but many came with starts and stops (above);
-  - with the model running on the robot (about 4 ms per step, measured on a laptop) or over a local network
-    (HTTP p99 8.98 and 9.44 ms on a laptop in the committed runs, inside the 20 ms step);
+  - with the model running on the robot (about 4 ms per step, measured on a laptop) or behind the HTTP API (p99 8.98
+    and 9.44 ms in the committed runs, inside the 20 ms step, measured on one laptop's loopback, never over a network);
   - with CAUTION wired to a gentle action, such as the safe policy, switched within about 100 ms;
   - on a new robot or floor only after the thresholds are re-tuned in shadow mode.
 
@@ -477,7 +477,8 @@ As a follow-up (commit 6b248a4) we combined them: stop at CAUTION, and brace onl
 
 The second follow-up replaced the hand-made reaction with a trained one, as Dr. Hussein had suggested: a safe policy
 fine-tuned in Isaac Lab (`isaac/safe_policy/`). A first rule that let the robot walk again 1 s after the alarm did not
-beat the hand-made reflex (seed 9302), so the final design keeps the safe policy on. Tested once on a new seed, with a
+beat the hand-made reflex (seed 9302; a note only, no result file: `docs/policy_switch/REVIEW_RESPONSE.md`, point G),
+so the final design keeps the safe policy on. Tested once on a new seed, with a
 plan written before the run (dated 29 Nov, committed 1 Dec), it prevented 64 falls and caused 11, and it saved more
 falls than the combined reflex (48 episodes saved only by the switch, 5 only by the reflex; p < 0.001).
 
@@ -521,7 +522,7 @@ go2-fall-countdown/
 ├── serving/                 5. API (FastAPI), model card, latency
 ├── src/go2countdown/        serving: input checks and output logic
 ├── ui/                      serving: Streamlit page
-├── tests/                   serving: 89 tests and 30 test episodes
+├── tests/                   89 serving tests (163 in all) and 30 test episodes
 ├── scripts/                 serving: container checks, latency measurement, test-fixture builder
 ├── models/lstm21.npz        the served predictor (md5 42624dbb076dc2318a160e8432cd000d)
 ├── Dockerfile.api, Dockerfile.ui, docker-compose.yml, requirements-*.txt, pyproject.toml
@@ -586,7 +587,8 @@ python3 mujoco/warning_time.py; python3 mujoco/speed_test.py --threads 1; python
 bash train/experiments/overnight_wide.sh    # 33 vs 64 signals
 bash train/experiments/run_both.sh          # train on both simulators
 python3 mujoco/reflex_test.py               # alarm-triggered reflex, paired episodes
-python3 mujoco/reflex_mcnemar.py            # paired tests on the reflex episodes
+python3 mujoco/reflex_mcnemar.py            # paired tests on the reflex episodes; needs the per-episode rows
+                                            # (results/reflex/reflex_lstm21_rows.csv), which are not in the repository
 python3 mujoco/paper_figs.py                # figures 15-18
 python3 tools/collect_paper.py              # copy the summaries into paper/numbers/
 
@@ -615,7 +617,7 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 3. NExT Lab, University of Melbourne. Robot Dog (Unitree Go2): advanced operations. https://ms-kb.msd.unimelb.edu.au/next-lab/robotics/robotic-dog/advanced-operations
 4. C. G. Atkeson et al. What happened at the DARPA Robotics Challenge finals. In *The DARPA Robotics Challenge Finals: Humanoid Robots to the Rescue*, Springer Tracts in Advanced Robotics 121, 2018.
 5. M. Tranzatto et al. Team CERBERUS wins the DARPA Subterranean Challenge: technical overview and lessons learned. arXiv:2207.04914, 2022.
-6. Unleashing infinite motion: scaling expressive quadrupedal motion via generative video priors. arXiv:2606.28237, 2026.
+6. Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion: scaling expressive quadrupedal motion via generative video priors. arXiv:2606.28237, 2026.
 7. H. Sun, J. Yang, Y. Jia, C. Zhang, X. Yu, C. Wang. Fall prediction, control, and recovery of quadruped robots. *ISA Transactions* 151:86–102, 2024. doi:10.1016/j.isatra.2024.05.039
 8. S. Kalyanakrishnan, A. Goswami. Predicting falls of a humanoid robot through machine learning. *AAAI* 2010. doi:10.1609/aaai.v24i2.18815
 9. S. Dey et al. PrePARE: predictive proprioception for agile failure event detection in robotic exploration of extreme terrains. *IROS* 2022. arXiv:2208.00322
@@ -636,7 +638,7 @@ python3 mujoco/live_demo.py                 # interactive: P push, W weight, S s
 | Data recording (Isaac Lab, MuJoCo), labels, survival model, training, baselines | ✔ | |
 | Statistics, sensor studies, MuJoCo sim-to-sim, reflex test, figures and tables | ✔ | |
 | Proposal poster | ✔ | ✔ |
-| Serving layer: API, web page, Docker, 89 tests, model card, latency | | ✔ |
+| Serving layer: API, web page, Docker, 89 serving tests (163 in all), model card, latency | | ✔ |
 | Reliability record (R1–R16), expected result written before each run: missing samples, restarts, a front-leg swap that cannot be detected while walking | | ✔ |
 | Independent review: README numbers rechecked against the result files; problems reported, with their fixes and documented limits in [docs/review_log.md](docs/review_log.md) | | ✔ |
 | Background research and the README's 18 references ([docs/sources.md](docs/sources.md)) | | ✔ |
@@ -651,4 +653,5 @@ Each author answers questions about their own half and has read the other's.
 - **Muche Abere Workie**, American University of Beirut
 - **Rakan Bou Hatoum Hamadeh**, American University of Beirut
 
-Parts of the code and analysis were developed with the help of Claude (Anthropic); this is disclosed in the paper.
+Parts of the code and analysis were developed with the help of Claude (Anthropic). `CLAUDE.md` is the assistant's
+working log, and the paper will say it too.

@@ -1,5 +1,5 @@
 LEAKAGE CHECK - train / validation / locked test
-run 2026-12-03T14:02:21
+run 2026-12-03T14:07:13
 full recording:   data/full_cache  (16128 episodes)
 locked recording: data/locked_cache  (2816 episodes)
 
@@ -8,21 +8,16 @@ locked recording: data/locked_cache  (2816 episodes)
    full   val  :   3244 episodes,  1245 falls, 2,566,856 steps
    locked test :   2816 episodes,  1095 falls, 2,231,519 steps
 
-2. File names: none in two splits, none twice
-   distinct file names: 16128 for 18944 episodes
-   file names in more than one split: 2816
-   file names repeated inside one split: 0
-     b000_e0000.npz: ['full:train', 'locked:test']
-     b000_e0001.npz: ['full:train', 'locked:test']
-     b000_e0002.npz: ['full:train', 'locked:test']
-     b000_e0003.npz: ['full:train', 'locked:test']
-     b000_e0004.npz: ['full:val', 'locked:test']
-     b000_e0005.npz: ['full:val', 'locked:test']
-     b000_e0006.npz: ['full:train', 'locked:test']
-     b000_e0007.npz: ['full:train', 'locked:test']
-     b000_e0008.npz: ['full:train', 'locked:test']
-     b000_e0009.npz: ['full:val', 'locked:test']
-   FAIL
+2. File names
+   full: 16128 distinct names for 16128 episodes, repeated names: 0
+   locked: 2816 distinct names for 2816 episodes, repeated names: 0
+   names in both train and validation: 0
+   PASS
+   same name in both recordings: 2816 of 2816 locked episodes (expected: both recordings
+   name files by batch and robot index). Same-named pairs compared:
+     same cause group and terrain: 483 / 2816;  same length: 1039 / 2816
+     mean absolute sensor difference over the first 2 s (raw units): smallest 0.268, median 0.671; pairs below 1e-4: 0
+     PASS: same-named files hold different episodes
 
 3. Episode content: no two episodes with identical sensor data (SHA-256 of raw rows)
    distinct contents: 18944 for 18944 episodes
@@ -35,4 +30,4 @@ locked recording: data/locked_cache  (2816 episodes)
    created: full=2026-11-18T18:48:15  locked=2026-11-18T21:32:38
    (the train/val split is by episode, never by step, stratified by cause group and terrain; train/prepare.py)
 
-RESULT: A CHECK FAILED - see above
+RESULT: ALL CHECKS PASSED - no leakage found

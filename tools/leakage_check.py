@@ -7,7 +7,9 @@ Reads only (changes nothing):
 
 Checks:
   1. episodes per split, and falls per split
-  2. no file name appears in two splits (or twice in one split)
+  2. inside each recording, no file name twice (so train and validation share no episode); between the two
+     recordings the same names are expected (files are named by batch and robot index, b000_e0000, ...),
+     so for every same-named pair the sensor data are compared to show they are different episodes
   3. no duplicate episode CONTENT anywhere: every episode's sensor data is hashed (SHA-256 of the raw
      float32 rows), so a copy would be caught even if it had been renamed; this covers the two recordings
   4. the recording seeds of the two recordings differ (if info.json stores them)
@@ -41,8 +43,9 @@ def load(path, name):
     for i, m in enumerate(meta):
         seg = np.ascontiguousarray(X[ep[i]:ep[i + 1]], dtype=np.float32)
         rows.append(dict(rec=name, file=m["file"], split=m["split"], fell=m.get("fell", ""),
+                         group=m.get("group", ""), terrain=m.get("terrain", ""), lo=int(ep[i]), hi=int(ep[i + 1]),
                          steps=len(seg), sha=hashlib.sha256(seg.tobytes()).hexdigest()))
-    return rows, info
+    return rows, info, X
 
 
 def main():
@@ -52,8 +55,8 @@ def main():
     ap.add_argument("--out", default="docs/leakage_check.txt")
     a = ap.parse_args()
 
-    full, info_f = load(a.full, "full")
-    locked, info_l = load(a.locked, "locked")
+    full, info_f, Xf = load(a.full, "full")
+    locked, info_l, Xl = load(a.locked, "locked")
     allr = full + locked
     out, ok = [], True
 
@@ -80,22 +83,39 @@ def main():
         say(f"   FAIL: {len(bad_split)} episodes in an unexpected split (full must be train/val, locked must be test)")
     say()
 
-    say("2. File names: none in two splits, none twice")
-    splits_of = defaultdict(set)
-    for r in allr:
-        splits_of[r["file"]].add(f"{r['rec']}:{r['split']}")
-    cross = {f: s for f, s in splits_of.items() if len(s) > 1}
-    twice = [f for f, n in Counter(r["file"] for r in allr).items() if n > 1 and f not in cross]
-    say(f"   distinct file names: {len(splits_of)} for {len(allr)} episodes")
-    say(f"   file names in more than one split: {len(cross)}")
-    say(f"   file names repeated inside one split: {len(twice)}")
-    for f in list(cross)[:10]:
-        say(f"     {f}: {sorted(cross[f])}")
-    if cross or twice:
-        ok = False
-        say("   FAIL")
-    else:
-        say("   PASS")
+    say("2. File names")
+    fail2 = False
+    for rec, rs in (("full", full), ("locked", locked)):
+        c = Counter(r["file"] for r in rs)
+        rep = [f for f, n in c.items() if n > 1]
+        say(f"   {rec}: {len(c)} distinct names for {len(rs)} episodes, repeated names: {len(rep)}")
+        fail2 |= bool(rep)
+    tv = {r["file"] for r in full if r["split"] == "train"} & {r["file"] for r in full if r["split"] == "val"}
+    say(f"   names in both train and validation: {len(tv)}")
+    fail2 |= bool(tv)
+    say("   " + ("FAIL" if fail2 else "PASS"))
+    ok &= not fail2
+    fl = {r["file"]: r for r in full}
+    pairs = [(fl[r["file"]], r) for r in locked if r["file"] in fl]
+    say(f"   same name in both recordings: {len(pairs)} of {len(locked)} locked episodes (expected: both recordings")
+    say("   name files by batch and robot index). Same-named pairs compared:")
+    if pairs:
+        same_ct = sum(1 for f, l in pairs if f["group"] == l["group"] and f["terrain"] == l["terrain"])
+        same_len = sum(1 for f, l in pairs if f["steps"] == l["steps"])
+        diffs = []
+        for f, l in pairs:
+            n = min(f["steps"], l["steps"], 100)
+            diffs.append(float(np.abs(np.asarray(Xf[f["lo"]:f["lo"] + n], np.float32)
+                                      - np.asarray(Xl[l["lo"]:l["lo"] + n], np.float32)).mean()))
+        diffs = np.array(diffs)
+        say(f"     same cause group and terrain: {same_ct} / {len(pairs)};  same length: {same_len} / {len(pairs)}")
+        say(f"     mean absolute sensor difference over the first 2 s (raw units): smallest {diffs.min():.3f}, "
+            f"median {np.median(diffs):.3f}; pairs below 1e-4: {int((diffs < 1e-4).sum())}")
+        if (diffs < 1e-4).any():
+            ok = False
+            say("     FAIL: some same-named pairs start with (almost) the same data")
+        else:
+            say("     PASS: same-named files hold different episodes")
     say()
 
     say("3. Episode content: no two episodes with identical sensor data (SHA-256 of raw rows)")

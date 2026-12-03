@@ -451,7 +451,7 @@ Three sources, each computed differently (read in the code):
 - Third mock review fixes (Rakan, 3 Dec 2026, branch `review3-fixes`; the 3 Dec rows of `docs/review_log.md`):
   - the page moves an uploaded file whose `t` does not start at 0 to start at 0 (see Page);
   - `scripts/checks/success_numbers.py` (standard library only) gives the success table's exact 95 % intervals (Clopper-Pearson) for rows 1 and 2, the MuJoCo counts recovered from the per-seed percentages (1,134 healthy, 455 faulty survivors and 1,290 falls, which add up to the 2,879 episodes), and row 5's break-even: 44.7 % of the robots with a fault;
-  - m02125 is the "example case": its IMMINENT warning (0.70 s) is the longest of the ten test falls, and `scripts/start_here.py` prints all ten. A reader without Python 3.14 runs it in a small venv with numpy (`.venv-min`). No venv folder is git-ignored by the committed `.gitignore`; `.venv/` only by this clone's `.git/info/exclude`;
+  - m02125 is the "example case": its IMMINENT warning (0.70 s) is the longest of the ten test falls, and `scripts/start_here.py` prints all ten. A reader without Python 3.14 runs it in a small venv with numpy (`.venv-min`). No venv folder was git-ignored by the committed `.gitignore` then (`.venv/` only by this clone's `.git/info/exclude`); since the follow-up below, `.venv*/` is;
   - in Muche's sections, factual edits only: the AP 1 s column; the tilt rule's AUROC 1 s source (0.840 from `stats_test.json`, every 5th step; 0.841 in `final_test.csv`, every step); lstm21's MuJoCo paired test against the main LSTM (AP 1 s p < 0.01: two-sided, none of 200 draws, `mujoco/analyze_mujoco.py:142`); and that git cannot show the order of the work for the Isaac test;
   - the pointers were renumbered with a script kept in `.scratch/` (Rakan's OK for this batch): it maps each pointer through a line diff, stops on a pointer whose lines were rewritten, and refuses to run twice. Every moved pointer was also compared line by line with its old text;
   - container checks rerun on images built from `85284ca` with a clean tree (both created 3 Dec 14:19:07, 17 s after the commit). Every file in them is byte-identical to that commit (md5: 16 files in the api image, 37 in the ui image). Sizes 329 MB and 939 MB; both run as user id 1000. Then these all passed:
@@ -460,6 +460,11 @@ Three sources, each computed differently (read in the code):
     - `check_ui_container.py`;
     - `check_page.py`, with the new piece of m01285, locally, with `--api-down`, and inside the ui container;
     - pytest: 163 passed in 138 s, with the one starlette warning.
+- Follow-up to Muche's PR #24 (Rakan, 3 Dec 2026, branch `followup-3dec`; the last three 3 Dec rows of `docs/review_log.md`):
+  - `scripts/checks/recount_reflex.py` (standard library only) recounts both closed-loop tests from the per-episode rows in `results/reflex/`: 64 against 11 and 48 against 5 (seed 9303), 53 against 21 and 23 against 8 (seed 9301), bracing at CAUTION 62 and 72, and 34 of 119 healthy robots stopped. All 36 checks match their files, and every exact p rounds to the stored one. `mujoco/reflex_mcnemar.py`, run unchanged, prints the committed `paper/numbers/reflex/reflex_lstm21_mcnemar.txt` byte for byte (it also writes a git-ignored copy to `results/reflex/`);
+  - the README gives the result of Muche's leakage check (`docs/leakage_check.txt`); `tools/leakage_check.py` reads the locked cache, so it is never run here;
+  - lstm33 on the 2 Dec recordings (`docs/shadow_report_lstm33.txt`) is in the Real-world constraint, in one sentence of Model selection next to Muche's reason for lstm21, and as a next step in the Recommendation. No committed file says where lstm33's alarms came, so the README says "at starts, stops and turns" for lstm21 only;
+  - `.gitignore` ignores `.venv*/`.
 
 ## Open decisions (do not guess)
 

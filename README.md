@@ -302,7 +302,11 @@ All choices were made on the validation split (`paper/numbers/isaac/summary.csv`
   is served: lstm21 is the robot model, built for the planned real-robot test: it reads the IMU and the 12 joint
   positions but no joint velocities. On validation the velocities added almost nothing to the ranking (AUROC at 1 s
   0.953 vs 0.955, wide_summary.txt), and joint velocities are expected to be noisier on real hardware (not measured
-  here). The cost is more CAUTION false alarms (12.6 vs 10.0 % Isaac, 22.1 vs 14.8 % MuJoCo). The sensor-ablation
+  here). On the 2 Dec real-robot recordings, lstm33, which reads them, gave fewer false alarms than lstm21 (365.9
+  against 669 CAUTION alarms per hour, and no IMMINENT alarm; `docs/shadow_report_lstm33.txt`). The joint
+  velocities' means matched training there (input check, all |z| below 2 training standard deviations), which says
+  little, because they average about zero.
+  The cost is more CAUTION false alarms (12.6 vs 10.0 % Isaac, 22.1 vs 14.8 % MuJoCo). The sensor-ablation
   results on the locked test set already existed when lstm21 was designed (see Locked test set below). Seed 0 is the
   first of the five seeds, not picked for its results; it is the weakest of the five on IMMINENT (91.3 % of falls
   warned against 93.4 – 94.2 %, Isaac locked test; `paper/numbers/mujoco/mujoco_zero_shot.json`, the Isaac values of
@@ -361,7 +365,13 @@ checks false alarms only; whether real falls are warned in time is not measured.
   episode has one constant command (forward 0.25 – 0.6 m/s, no standing; `isaac/record_countdown.py`, lines 57 and
   213-215), so starts and stops are outside the training data. MuJoCo with the same driving gave no IMMINENT alarms,
   so the 19.8 IMMINENT alarms per hour on the real robot are not explained by the command pattern alone
-  (`docs/REAL_ROBOT_SHADOW_RESULT.md` says the real robot is somewhat harsher).
+  (`docs/REAL_ROBOT_SHADOW_RESULT.md` says the real robot is somewhat harsher), and they depend on the model: lstm33
+  gave none on the same recordings. In those 18.2 min, one lstm33 model (with joint velocities and its own frozen
+  thresholds: CAUTION 0.246; the report does not say which seed) gave 365.9 CAUTION alarms per hour (in 79.2 % of the
+  53 pieces) and no IMMINENT alarm, against 669 and 19.8 for lstm21 (`docs/shadow_report_lstm33.txt`). lstm21's
+  alarms came mostly at starts, stops and turns (`real_robot/results/analyze_shadow.txt`); no such breakdown is
+  committed for lstm33. lstm21 was chosen and frozen before the real-robot test (`models/lstm21.npz` has one commit,
+  of 23 Nov), and the served model was not changed after seeing it, so the choice is not tuned on this test.
   Limits: one session of 18.2 min; only 30 s of steady walking; false alarms only; the robot's speed was not logged;
   and the step time on the robot's computer was not measured, because everything ran on a laptop connected by
   Ethernet and the recordings were scored afterwards (`real_robot/README.md`).
@@ -465,6 +475,8 @@ the robot is doing.
   need a CAUTION line of 0.719 instead of 0.208 for 12.0 % of the 20 s pieces to be alarmed; 12.0 % is seed 0's own
   rate on healthy Isaac runs (`serving/numbers/lstm21_s0/report_test.txt`, section 6). This is preliminary: it rests
   on 53 pieces, and about 100 are needed (`real_robot/results/shadow_report.txt`).
+- **Next step:** serve lstm33 in place of lstm21 once a new shadow session confirms its lower false-alarm rate on the
+  real robot (the 53 pieces are preliminary; `docs/shadow_report_lstm33.txt`).
 - **Keep the current practice** (the operator's judgement and recovery after a fall) for heavy loads, which should not
   be left to the alarm: IMMINENT warns 36.5 % of sinking falls against 96.8 % of tipping falls. Keep it also on a real
   robot driven with starts and stops, and on a new robot or floor until the re-tuning is done.

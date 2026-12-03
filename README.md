@@ -314,7 +314,11 @@ All choices were made on the validation split (`paper/numbers/isaac/summary.csv`
 The locked test set (seed 3001) was never used for training or tuning. Leakage between training and test data, for
 example test data used in model selection or train and test data that are not independent, affected at least 294
 papers across 17 fields [18]. So the data are split by whole episodes (`train/prepare.py`, line 11), the test set is a
-separate recording, and every reuse of it is listed below.
+separate recording, and every reuse of it is listed below. A check of the recorded episodes (`tools/leakage_check.py`,
+output in `docs/leakage_check.txt`) counts 12,884 training, 3,244 validation and 2,816 locked-test episodes, finds no
+file name in both training and validation, and finds that all 18,944 episodes differ in content (SHA-256 (Secure Hash
+Algorithm) of the raw rows). The two recordings reuse file names by batch and robot index, but same-named pairs hold
+different episodes.
 - The **main LSTM and logistic regression were scored once**, at the git tag `locked-test-done`, with every choice
   (thresholds, hyper-parameters) fixed on validation first (tag `final-val`). Git cannot show this order, because the
   first commits came after the work was done (the first six, from the first code to the test results, within 3 h 13 min

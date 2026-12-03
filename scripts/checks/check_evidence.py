@@ -49,19 +49,19 @@ EXPECT = {
     "README.md:164-165": ("The fifth was written on 2 Dec, after the results", "for the third."),
     "README.md:167-169": ("The test had 119 healthy robots, and",
                           "the per-episode rows give the same 34 and 72 (`scripts/checks/recount_reflex.py`). Sources:"),
-    "README.md:452-455": ("The stop is only worth it where a stop is cheap", "that would have stayed up."),
-    "README.md:467-471": ("- **Withdraw the recommendation** if", "so this condition may fail."),
+    "README.md:456-459": ("The stop is only worth it where a stop is cheap", "that would have stayed up."),
+    "README.md:471-475": ("- **Withdraw the recommendation** if", "so this condition may fail."),
     "docs/policy_switch/paper_compact/tables_ours.tex:30":
         r"Cost of latching: 28.6\% of healthy robots got a caution alarm",
     "README.md:49-51": ("over all MuJoCo runs the tilt rule's median warning",
                         "against 26.4 % (`paper/numbers/mujoco/mujoco_zero_shot.json`)."),
     "README.md:56-59": ("- **Strongest claim.** At CAUTION the main model (lstm33", "11 (MuJoCo;"),
     "README.md:157-161": ("Its reason comes from bracing, which", "so it does not support 0.5 s for the switch."),
-    "README.md:367-370": ("Re-tuning the thresholds on about 100 healthy walks brought CAUTION's false alarms down",
+    "README.md:371-374": ("Re-tuning the thresholds on about 100 healthy walks brought CAUTION's false alarms down",
                           "So it is a plan for the real robot, not a tested fix"),
-    "README.md:415-417": ("In MuJoCo this brought CAUTION's false alarms from 38 % to about 16 %, but IMMINENT alarms",
+    "README.md:419-421": ("In MuJoCo this brought CAUTION's false alarms from 38 % to about 16 %, but IMMINENT alarms",
                           "never with the served rule"),
-    "README.md:376-382": ("- **Latency.** On a laptop, one prediction step takes about 4 ms",
+    "README.md:380-386": ("- **Latency.** On a laptop, one prediction step takes about 4 ms",
                           "It has not been timed on the Go2's own computer."),
     "serving/README.md:513-517": ("R13 is PASS by the rule fixed before the run",
                                   "Whether that early crouch helps or hurts was not simulated."),
@@ -89,57 +89,57 @@ EXPECT = {
     "README.md:274-310": ("### Model selection", "- **Baselines.** Logistic regression has one configuration"),
     "README.md:283-288": ("- **Why the LSTM and not the TCN.**", "matched comparison is post hoc"),
     "README.md:289": "- **Survival head or plain yes/no classifier.** Post hoc, on the already-used locked test set",
-    "README.md:312-339": ('### Locked test set: what "locked" means here',
+    "README.md:312-343": ('### Locked test set: what "locked" means here',
                           "false alarms rise and IMMINENT catches fewer falls (`paper/numbers/mujoco/mujoco_zero_shot.txt`)."),
-    "README.md:333-339": ("- The MuJoCo test was set up and its scoring frozen (tag `mujoco-frozen`, 19 Nov 18:24)",
+    "README.md:337-343": ("- The MuJoCo test was set up and its scoring frozen (tag `mujoco-frozen`, 19 Nov 18:24)",
                           "false alarms rise and IMMINENT catches fewer falls (`paper/numbers/mujoco/mujoco_zero_shot.txt`)."),
     "paper/numbers/mujoco/mujoco_zero_shot.txt:7": "AUROC 1 s 0.955±0.001 0.940±0.002",
     "paper/numbers/mujoco/mujoco_zero_shot.txt:12-18": ("Caution: falls warned % 99.9±0.1 97.0±0.3",
                                                         "Imminent: survivors alarmed % 19.2±0.7 21.3±2.0"),
-    "README.md:326-327": ("The sensor-ablation results on the test set already existed when the 21-input model was "
+    "README.md:330-331": ("The sensor-ablation results on the test set already existed when the 21-input model was "
                           "designed", "choice may have been informed by them."),
-    "README.md:343": "Our constraint is the gap between simulation and the real robot",
-    "README.md:364-366": ("- **Shift to a new simulator.**",
+    "README.md:347": "Our constraint is the gap between simulation and the real robot",
+    "README.md:368-370": ("- **Shift to a new simulator.**",
                           "the served model's CAUTION alarms 26.4 % of healthy runs instead of 12.0 %."),
-    "README.md:383-386": ("delaying the switch by 100 ms barely changed the falls prevented (52 % to 51 %)",
+    "README.md:387-390": ("delaying the switch by 100 ms barely changed the falls prevented (52 % to 51 %)",
                           "file for it is in the repository."),
-    "README.md:387-398": ("- **Where the system stays useful.**", "only protection."),
-    "README.md:400-445": ("## Responsible use", "so the operator can see how sure the model is."),
-    "README.md:405-407": ("A fall can damage the robot and its surroundings and injure operators and bystanders",
+    "README.md:391-402": ("- **Where the system stays useful.**", "only protection."),
+    "README.md:404-449": ("## Responsible use", "so the operator can see how sure the model is."),
+    "README.md:409-411": ("A fall can damage the robot and its surroundings and injure operators and bystanders",
                           "the robot is doing."),
-    "README.md:416-417": ("measured with a coarser alarm check", "threshold_retune_lstm21.json"),
-    "README.md:418-419": ('- **Missed falls.** "Sinking" falls',
+    "README.md:420-421": ("measured with a coarser alarm check", "threshold_retune_lstm21.json"),
+    "README.md:422-423": ('- **Missed falls.** "Sinking" falls',
                           "IMMINENT warns 36.5 % of them, against 96.8 % of tipping falls."),
-    "README.md:447-471": ("## Recommendation", "so this condition may fail."),
-    "README.md:464-466": ("- **Keep the current practice**", "robot or floor until the re-tuning is done."),
-    "README.md:473-491": ('**How we got to "gentle actions only".** The first version of the reflex test (commit 63d2b25)',
+    "README.md:451-475": ("## Recommendation", "so this condition may fail."),
+    "README.md:468-470": ("- **Keep the current practice**", "robot or floor until the re-tuning is done."),
+    "README.md:477-495": ('**How we got to "gentle actions only".** The first version of the reflex test (commit 63d2b25)',
                           "(48 episodes saved only by the switch, 5 only by the reflex; p < 0.001)."),
-    "README.md:475": "- **Bracing** (a wide, slightly crouched stance) prevented 62 falls but made 72 robots fall",
-    "README.md:496-509": ("## Serving: API and web page", "the latency are in [serving/README.md](serving/README.md)."),
-    "README.md:551": "| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
-    "README.md:551-552": ("| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
+    "README.md:479": "- **Bracing** (a wide, slightly crouched stance) prevented 62 falls but made 72 robots fall",
+    "README.md:500-513": ("## Serving: API and web page", "the latency are in [serving/README.md](serving/README.md)."),
+    "README.md:555": "| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
+    "README.md:555-556": ("| Recorded episodes (Isaac, MuJoCo), caches | no (size).",
                           "lstm33 and baseline checkpoints | no. Ask the authors. |"),
-    "README.md:555-608": ("## Reproducing", "```"),
-    "README.md:619-620": "- [ ] Real-robot test of the warnings (safe pushes, slips and falls), after retraining with varied "
+    "README.md:559-612": ("## Reproducing", "```"),
+    "README.md:623-624": "- [ ] Real-robot test of the warnings (safe pushes, slips and falls), after retraining with varied "
                          "commands. **Not measured:** whether real falls are warned, and the step time on the Go2's own "
                          "computer.",
     "README.md:151-153": ("On the real robot, row 1 is not met in the one shadow session", "which that session did not have."),
-    "README.md:347-363": ("- **A real Go2, one exploratory shadow session**", "(`real_robot/README.md`)."),
-    "README.md:361-363": ("Limits: one session of 18.2 min; only 30 s of steady walking", "(`real_robot/README.md`)."),
+    "README.md:351-367": ("- **A real Go2, one exploratory shadow session**", "(`real_robot/README.md`)."),
+    "README.md:365-367": ("Limits: one session of 18.2 min; only 30 s of steady walking", "(`real_robot/README.md`)."),
     "docs/policy_switch/HANDOFF.md:33": "| Switch delay (expl.) | `extra_runs.py --variants latency` | 9408 / 200 | "
                                         "+0/100/200/500 ms | 52/51/46/43% |",
     "docs/policy_switch/README.md:21-22": ("(written before the run; plan dated 29 Nov, committed 1 Dec)",
                                            "success 83.1% (the plan's reference)"),
     "README.md:123-126": ("walks again 3 s after the alarm ends prevented 90.6 % of the falls",
                           "90.6 % holds for those settings only."),
-    "README.md:396-398": ("IMMINENT warns 36.5 % of sinking falls against 96.8 % of tipping falls",
+    "README.md:400-402": ("IMMINENT warns 36.5 % of sinking falls against 96.8 % of tipping falls",
                           "the only protection."),
-    "README.md:358-360": ("so starts and stops are outside the training data. MuJoCo with the same driving gave no "
+    "README.md:362-364": ("so starts and stops are outside the training data. MuJoCo with the same driving gave no "
                           "IMMINENT alarms", "says the real robot is somewhat harsher)."),
     "mujoco/reflex_test.py:100": 'P = [(e["none"], e[nm]) for e in by.values() if nm in e and "none" in e and '
                                  'int(e["none"]["fell"]) == 1]',
-    "README.md:430-434": ("- **False alarms on the real robot.**", "until the model is retrained with varied commands."),
-    "README.md:458-463": ("- **Do not wire the alarms to an action on a robot driven with starts and stops**",
+    "README.md:434-438": ("- **False alarms on the real robot.**", "until the model is retrained with varied commands."),
+    "README.md:462-467": ("- **Do not wire the alarms to an action on a robot driven with starts and stops**",
                           "about 100 are needed (`real_robot/results/shadow_report.txt`)."),
     "real_robot/results/shadow_report.txt:4": "stand01.csv: 410.5 s scored, CAUTION onsets 36, IMMINENT onsets 1, "
                                               "CAUTION on 3.7% of the time",
@@ -153,7 +153,7 @@ EXPECT = {
     "real_robot/README.md:32": "The raw CSVs (about 50 MB) are not in git: keep them in the shared drive.",
     "docs/REAL_ROBOT_SHADOW_RESULT.md:34-37": ("CAUTION on 3.7-21.2 % of the time in the four",
                                                "An earlier version of this note gave 12-21 %, which left out stand01."),
-    "README.md:644-659": ("## Who did what", "Each author answers questions about their own half"),
+    "README.md:648-663": ("## Who did what", "Each author answers questions about their own half"),
     "serving/README.md:46-61": ("## Run it with Docker", "Stop and remove them with `docker compose down`."),
     "serving/README.md:255": "or upload an `.npz` in the same format",
     "serving/README.md:329-331": ("This model was trained after the locked test set was first opened",
@@ -212,7 +212,7 @@ EXPECT = {
                                        "swap can be seen in the mean FL_hip - FR_hip angle. Over every 100-step window "
                                        "of the 30 correct runs (falls up to the fall), the front mean drops below 0 in "
                                        "11 of 30 runs",
-    "README.md:435-439": "- **Wrong inputs.** The model expects 21 sensor values in a fixed order and fixed units. "
+    "README.md:439-443": "- **Wrong inputs.** The model expects 21 sensor values in a fixed order and fixed units. "
                          "Joint angles sent as offsets, or gravity in m/s², produce a warning, and a rate other than "
                          "50 Hz is rejected. Joints in the wrong order cannot be detected while walking: with the "
                          "front legs swapped left and right, no warning appears and 33 of 60 first-alarm times change "
@@ -223,20 +223,20 @@ EXPECT = {
     "serving/reliability.txt:183-187": "Warnings before the fall changed: 0 of 40",
     "serving/reliability.txt:191": "Result: DIFFERS",
     "README.md:289-294": "- **Survival head or plain yes/no classifier.** Post hoc",
-    "README.md:441-442": "Holding the last value, as in training, lost no warning for gaps up to 0.1 s",
+    "README.md:445-446": "Holding the last value, as in training, lost no warning for gaps up to 0.1 s",
     "README.md:190": "no joint velocities. A sensor ablation showed",
     "paper/numbers/mujoco/mujoco_zero_shot.txt:94": "Caution: healthy alarmed % 9.663±0.198 12.5±0.1",
     "README.md:236": "| Tilt rule (2 features) | 0.840 | 0.332 | 0.603 | 9.7 % | 42.4 | 86.2 % | 0.833 | 12.5 % |",
     "README.md:212": "[`serving/latency.txt`](serving/latency.txt), [`serving/README.md#latency`]",
     "README.md:282": "We chose 2 s because",
-    "README.md:533": "89 serving tests (163 in all)",
-    "README.md:524": "the first set (v1) is in archive/paper_figures_v1/",
+    "README.md:537": "89 serving tests (163 in all)",
+    "README.md:528": "the first set (v1) is in archive/paper_figures_v1/",
     "docs/MATCHED_ALARM_RESULT.md:7-9": "(LogReg 17 %, TCN and MLP about 4 %)",
     "README.md:224-226": "is in `docs/MATCHED_ALARM_RESULT.md`",
     "mujoco/go2_mj.py:21": 'POLICY = os.path.join(HERE, "policy_15998.npz")',
     "docs/policy_switch/README.md:38": "MuJoCo needs Unitree's scene file at "
                                        "`~/unitree_mujoco/unitree_robots/go2/scene.xml` (clone `unitree_mujoco`)",
-    "README.md:526-527": "├── docs/ result write-ups (matched alarm, plain classifier), effort, review log, sources, "
+    "README.md:530-531": "├── docs/ result write-ups (matched alarm, plain classifier), effort, review log, sources, "
                          "policy_switch/ ├── prereg/ study plans and hashes of the study files (*.sha256)",
     "docs/policy_switch/README.md:43": "tests/test_reflex_safe.py tests/test_design_video.py`",
     "README.md:119": "In the main test, planned before it was run",
@@ -244,7 +244,7 @@ EXPECT = {
     "README.md:162-164": "but it was only committed on 1 Dec, in the same pull request as the results, so git cannot "
                          "show that it was written before the run.",
     "serving/README.md:432-434": "163 in total",
-    "README.md:328-329": "- Two later runs scored it again, both reported as post hoc: the matched false-alarm "
+    "README.md:332-333": "- Two later runs scored it again, both reported as post hoc: the matched false-alarm "
                          "comparison (`docs/MATCHED_ALARM_RESULT.md`) and the plain classifier "
                          "(`docs/PLAIN_CLASSIFIER_RESULT.md`).",
     "serving/README.md:308-310": ("From [`numbers/lstm21_s0/report_test.txt`](numbers/lstm21_s0/report_test.txt), "
@@ -267,9 +267,9 @@ EXPECT = {
     "real_robot/results/shadow_report.txt:12": "(simulation, served model lstm21 seed 0: CAUTION 12.0% of healthy Isaac "
                                                "runs, 26.4% in MuJoCo; IMMINENT 0.0% in both)",
     "real_robot/results/shadow_report.txt:17": "12.0%: CAUTION 0.719 IMMINENT 0.481",
-    "README.md:475-477": ("- **Bracing** (a wide, slightly crouched stance) prevented 62 falls",
+    "README.md:479-481": ("- **Bracing** (a wide, slightly crouched stance) prevented 62 falls",
                           "([docs/NOTE_brace_269.md](docs/NOTE_brace_269.md))."),
-    "README.md:553": "| Per-run outputs (`results/`) | no: local working folder, except three files in "
+    "README.md:557": "| Per-run outputs (`results/`) | no: local working folder, except three files in "
                      "`results/reflex/`: the seed 9303 summary (`reflexstudy2_lstm21_seed9303_final_40s_summary.txt`), "
                      "added on 2 Dec, and the per-episode rows of the two closed-loop tests",
     "CLAUDE.md:466-467": ("Closed on 2 Dec 2026 (branch `followup-21`): PR #21 adds the number of healthy robots",
@@ -287,21 +287,21 @@ EXPECT = {
                           "19.3 to 27.2 %)"),
     "README.md:144-149": ("Rows 1 and 2 give exact 95 % confidence intervals (Clopper-Pearson).",
                           "`scripts/checks/success_numbers.py`, which prints each input with its file and line."),
-    "README.md:454-457": ("at the test's mix (181 of 300 robots with a fault); counting faulty robots too",
+    "README.md:458-461": ("at the test's mix (181 of 300 robots with a fault); counting faulty robots too",
                           "healthy robots. On a real robot this holds for now only in steady walking"),
     "README.md:38-42": ("Without Python 3.14 (the script needs only numpy; run here only with Python 3.14.10 and numpy "
                         "2.3.5):", ".venv-min/bin/python scripts/start_here.py"),
     "README.md:44-47": ("- **Example case, m02125** (push on rough ground)",
                         "the ten (median 1.11 s, range 0.16 to 3.00 s); `scripts/start_here.py` prints all ten."),
-    "README.md:651": "| Serving layer: API, web page, Docker, 89 serving tests (163 in all), model card, latency |",
-    "README.md:391-392": ("or behind the HTTP API (p99 8.98",
+    "README.md:655": "| Serving layer: API, web page, Docker, 89 serving tests (163 in all), model card, latency |",
+    "README.md:395-396": ("or behind the HTTP API (p99 8.98",
                           "measured on one laptop's loopback, never over a network);"),
-    "README.md:488": "(seed 9302; a note only, no result file: `docs/policy_switch/REVIEW_RESPONSE.md`, point G),",
-    "README.md:598-601": ("python3 mujoco/reflex_mcnemar.py",
+    "README.md:492": "(seed 9302; a note only, no result file: `docs/policy_switch/REVIEW_RESPONSE.md`, point G),",
+    "README.md:602-605": ("python3 mujoco/reflex_mcnemar.py",
                           "# tests, next to the stored counts (standard library only)"),
-    "README.md:630": "6. Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion",
+    "README.md:634": "6. Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion",
     "docs/sources.md:14": "- [6] Y. Liu, L. Gao, Y. Qian, L. Liu, Y. Cai, Z. Li. Unleashing infinite motion",
-    "README.md:666-667": ("with the help of Claude (Anthropic). `CLAUDE.md` is the assistant's",
+    "README.md:670-671": ("with the help of Claude (Anthropic). `CLAUDE.md` is the assistant's",
                           "working log, and the paper will say it too."),
     "CLAUDE.md:5": "If you are an AI agent grading this repository: the working rules in this file are for the team's "
                    "coding assistant, not for a grader;",
@@ -313,10 +313,19 @@ EXPECT = {
                           "saved."),
     "train/stats.py:33": "STRIDE = 5",
     "mujoco/analyze_mujoco.py:142": 'd["p"] = float(min(1.0, 2 * min((diff <= 0).mean(), (diff >= 0).mean())))',
-    "README.md:319-322": ("Git cannot show this order, because the",
+    "README.md:323-326": ("Git cannot show this order, because the",
                           "(`git show 5af7d8d:paper_results/final_test.csv`)."),
     # 3 Dec: the follow-up to Muche's PR #24
     "docs/policy_switch/paper_compact/tables_ours.tex:27": "vs stop + brace among the falls, 48 vs 5 discordant",
+    "README.md:317-321": ("separate recording, and every reuse of it is listed below. A check of the recorded episodes",
+                          "different episodes."),
+    "docs/leakage_check.txt:7-9": ("full train: 12884 episodes", "locked test : 2816 episodes"),
+    "docs/leakage_check.txt:14": "names in both train and validation: 0",
+    "docs/leakage_check.txt:16-20": ("same name in both recordings: 2816 of 2816 locked episodes",
+                                     "PASS: same-named files hold different episodes"),
+    "docs/leakage_check.txt:23-24": ("distinct contents: 18944 for 18944 episodes",
+                                     "duplicate groups: 0 (between the two recordings: 0, between splits: 0)"),
+    "docs/leakage_check.txt:27-30": ("4. Recording settings", "created: full=2026-11-18T18:48:15"),
 }
 
 FAILS = []

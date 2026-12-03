@@ -2,6 +2,11 @@
 
 Run from the repository root (numpy only, no Docker, a few seconds):
     PYTHONPATH=src:mujoco .venv/bin/python scripts/start_here.py
+It imports only the standard library and numpy, and finds src/ and mujoco/ itself, so without Python 3.14 a small
+virtual environment with numpy also runs it:
+    python3 -m venv .venv-min
+    .venv-min/bin/pip install numpy
+    .venv-min/bin/python scripts/start_here.py
 
 It uses the same code as the API's /predict/run (serving/api.py): go2countdown.data reads and checks the inputs,
 and go2countdown.output runs the model (mujoco/np_predictor.py, NumpyLSTM) and its alarm rule. A fall run is scored
@@ -10,9 +15,11 @@ copied from Muche's reference. For each run it prints the fall time, the first C
 warning before the fall, and MATCH or DIFFERS. It exits with 1 on any DIFFERS.
 
 The three runs:
-    m02125  the representative case: a push on rough ground
+    m02125  the example case: a push on rough ground
     m02226  the difficult case: a payload fall with no IMMINENT warning
     m00005  a healthy run with a CAUTION false alarm
+
+Then it scores the ten fall runs of the 30 the same way and prints each one's warnings, to show where m02125 stands.
 
 The repository has no per-run tilt-rule results, so the baseline is printed as aggregates read from paper/numbers/.
 """
@@ -20,6 +27,7 @@ import csv
 import json
 import math
 import os
+import statistics
 import sys
 
 import numpy as np
@@ -36,7 +44,8 @@ FINAL_TEST = "paper/numbers/isaac/final_test.csv"
 LEAD_ROW = "Caution: warned >= 1 s [%]"
 LEVELS = ("caution", "imminent")
 
-RUNS = [("m02125.npz", "representative case"),
+EXAMPLE = "m02125.npz"
+RUNS = [(EXAMPLE, "example case"),
         ("m02226.npz", "difficult case"),
         ("m00005.npz", "healthy run with a false alarm")]
 
@@ -83,6 +92,26 @@ def alarm_text(level, first, warning, fall):
     elif first is not None and fall is None:
         text += " (no fall: a false alarm)"
     return text
+
+
+def print_ten_falls(model, rows):
+    """The warnings before the fall of the ten fall runs among the 30, and where the example case stands."""
+    print("Where the example case stands: the warning before the fall of the ten fall runs in tests/data/runs.csv")
+    warnings = {}
+    for name, row in rows.items():
+        if row["fell"] == "1":
+            warnings[name] = score_run(model, name)[2]
+            print(f"    {name[:-4]}  CAUTION {show(warnings[name]['caution']):>7s}   "
+                  f"IMMINENT {show(warnings[name]['imminent']):>7s}")
+    imminent = {name: w["imminent"] for name, w in warnings.items() if w["imminent"] is not None}
+    others = [w for name, w in imminent.items() if name != EXAMPLE]
+    caution = [w["caution"] for w in warnings.values() if w["caution"] is not None]
+    longest = "the longest" if imminent[EXAMPLE] >= max(others) else "not the longest"
+    print(f"  IMMINENT: {EXAMPLE[:-4]} {show(imminent[EXAMPLE])}, {longest} of the {len(warnings)}; the "
+          f"{len(others)} others with one {min(others):.2f} to {max(others):.2f} s; "
+          f"{len(warnings) - len(imminent)} have none")
+    print(f"  CAUTION: {EXAMPLE[:-4]} {show(warnings[EXAMPLE]['caution'])}; the {len(caution)} falls: median "
+          f"{statistics.median(caution):.2f} s, range {min(caution):.2f} to {max(caution):.2f} s")
 
 
 def print_baseline():
@@ -135,6 +164,8 @@ def main():
             print("        MATCH")
             n_match += 1
 
+    print()
+    print_ten_falls(model, rows)
     print()
     print_baseline()
     print(f"\n{n_match} of {len(RUNS)} MATCH")

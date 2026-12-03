@@ -35,8 +35,17 @@ python3.14 -m venv .venv
 PYTHONPATH=src:mujoco .venv/bin/python scripts/start_here.py
 ```
 Expected: three MATCH lines, then 3 of 3 MATCH.
-- **Representative case, m02125** (push on rough ground): the robot falls at 7.02 s; CAUTION comes at 6.12 s and
-  IMMINENT at 6.32 s, 0.90 s and 0.70 s before the fall. Baseline: no per-run tilt-rule result is in the repository;
+Without Python 3.14 (the script needs only numpy; run here only with Python 3.14.10 and numpy 2.3.5):
+```bash
+python3 -m venv .venv-min
+.venv-min/bin/pip install numpy
+.venv-min/bin/python scripts/start_here.py
+```
+- **Example case, m02125** (push on rough ground): the robot falls at 7.02 s; CAUTION comes at 6.12 s and
+  IMMINENT at 6.32 s, 0.90 s and 0.70 s before the fall. Among the ten test falls its IMMINENT warning is the longest
+  (the six others with one: 0.02 to 0.18 s; three have none), and its CAUTION warning, 0.90 s, is in the middle of
+  the ten (median 1.11 s, range 0.16 to 3.00 s); `scripts/start_here.py` prints all ten.
+  Baseline: no per-run tilt-rule result is in the repository;
   over all MuJoCo runs the tilt rule's median warning is 0.604 s at CAUTION and 0.094 s at IMMINENT, against 1.56 s
   and 0.38 s for the served model, but the tilt rule's CAUTION alarms fewer healthy runs: 12.5 % (mean of its 5 seeds)
   against 26.4 % (`paper/numbers/mujoco/mujoco_zero_shot.json`).

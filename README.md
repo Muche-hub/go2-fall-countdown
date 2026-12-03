@@ -117,8 +117,11 @@ disturbances and faults are what our simulated episodes contain.
   built and tested it in MuJoCo ([docs/policy_switch/README.md](docs/policy_switch/README.md)): at CAUTION a safe
   policy, fine-tuned in Isaac Lab (`isaac/safe_policy/`), takes over and the robot stands still, and at IMMINENT it
   also crouches. In the main test, planned before it was run (plan dated 29 Nov, committed 1 Dec; 300 new runs, 138
-  falls), keeping the safe policy on prevented 46.4 % of the falls (95 % CI (confidence interval) 38.3 – 54.7 %) and
-  made 6.8 % of the robots that would have stayed up fall: 64 falls prevented against 11 caused. The hand-made
+  falls), keeping the safe policy on prevented 46.4 % of the falls (95 % CI (confidence interval) 38.3 – 54.7 %;
+  43.5 %, and 60 prevented against 11 caused, if the robots that walked off the 26 m tile, whose outcome is
+  unknown, count as not prevented; `docs/policy_switch/paper_compact/tables_ours.tex`, lines 9-10 and 20;
+  `scripts/checks/recount_reflex.py`) and made 6.8 % of the robots that would have stayed up fall: 64 falls
+  prevented against 11 caused. The hand-made
   stop-and-brace reflex prevented 15.2 %. With a temporary motor delay instead of a lasting fault, the version that
   walks again 3 s after the alarm ends prevented 90.6 % of the falls, and no healthy robot fell. These were the five
   settings that a separate calibration run (seed 9404) had found preventable by the safe policy
@@ -166,7 +169,9 @@ for the third. It counts healthy robots only: a faulty robot that would have sta
 it for a check is not clearly a cost. Counting all 162 robots that would have stayed up, 72 were stopped (44.4 %),
 more than the 64 falls prevented, so the condition is not met on that count. The test had 119 healthy robots, and
 28.6 % of them were stopped: 34 of 119 (`results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, lines 3
-and 24); the per-episode rows give the same 34 and 72 (`scripts/checks/recount_reflex.py`). Sources:
+and 24; the "20-s end" in its reading guide, line 48, is fixed text that the script prints in every summary
+(`mujoco/reflex_test_safe.py`, line 426), and this run is 40 s: Muche, 3 Dec, and `docs/policy_switch/HANDOFF.md`,
+line 92); the per-episode rows give the same 34 and 72 (`scripts/checks/recount_reflex.py`). Sources:
 - Isaac: [`serving/numbers/lstm21_s0/report_test.txt`](serving/numbers/lstm21_s0/report_test.txt), section 6 (also in
   the model card in [`serving/README.md`](serving/README.md));
 - MuJoCo: `paper/numbers/mujoco/mujoco_zero_shot.json` (index 0);
@@ -367,9 +372,13 @@ checks false alarms only; whether real falls are warned in time is not measured.
   so the 19.8 IMMINENT alarms per hour on the real robot are not explained by the command pattern alone
   (`docs/REAL_ROBOT_SHADOW_RESULT.md` says the real robot is somewhat harsher), and they depend on the model: lstm33
   gave none on the same recordings. In those 18.2 min, one lstm33 model (with joint velocities and its own frozen
-  thresholds: CAUTION 0.246; the report does not say which seed) gave 365.9 CAUTION alarms per hour (in 79.2 % of the
-  53 pieces) and no IMMINENT alarm, against 669 and 19.8 for lstm21 (`docs/shadow_report_lstm33.txt`). lstm21's
-  alarms came mostly at starts, stops and turns (`real_robot/results/analyze_shadow.txt`); no such breakdown is
+  thresholds: CAUTION 0.246) gave 365.9 CAUTION alarms per hour (in 79.2 % of the 53 pieces) and no IMMINENT alarm,
+  against 669 and 19.8 for lstm21 (`docs/shadow_report_lstm33.txt`). It is seed 0, the same seed as the served
+  lstm21, so the two rates compare seed 0 with seed 0 (Muche, 3 Dec). The report itself does not print the seed, and
+  the model file is not in the repository; the one check from the repository is the threshold: 0.246 is seed 0's
+  (0.2459, `paper/numbers/isaac/summary.csv`, line 3: run `h64_d03_wd1e-3_n1`, which `mujoco/export_predictor.py`,
+  line 24, exports as lstm33), and the other four seeds have 0.212 to 0.238 (`paper/numbers/isaac/seeds_summary.csv`).
+  lstm21's alarms came mostly at starts, stops and turns (`real_robot/results/analyze_shadow.txt`); no such breakdown is
   committed for lstm33. lstm21 was chosen and frozen before the real-robot test (`models/lstm21.npz` has one commit,
   of 23 Nov), and the served model was not changed after seeing it, so the choice is not tuned on this test.
   Limits: one session of 18.2 min; only 30 s of steady walking; false alarms only; the robot's speed was not logged;

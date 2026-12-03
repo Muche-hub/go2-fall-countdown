@@ -13,6 +13,9 @@ Each line is one recount next to one stored number, with its file and line, then
 if anything differs). The p values are exact two-sided McNemar tests: a binomial test with p0 = 0.5 on the two
 discordant counts. A p value matches when it rounds to the stored one, written as the file writes it.
 
+After the checks of the policy-switch test come a few lines that are not checks: the same pairing with the robots
+that walked off the terrain tile counted as not prevented (60 against 11, 43.5 % of the falls).
+
 Words, as in the scripts that wrote the summaries:
 - prevented: fell without the system, did not fall with it; caused: the reverse;
 - healthy: no fault (n_causes 0); started: the reaction switched on at least once (n_trig > 0); see
@@ -222,6 +225,32 @@ def switch_test():
     check(f"  healthy robots stopped: {healthy_started} of {len(healthy)}, in %",
           f"{100 * healthy_started / len(healthy):.1f}", cost, 3)
     check(f"  falls caused: {caused} of {len(up)}, in %", f"{100 * caused / len(up):.1f}", cost, 4)
+    strict_count(rows, prevented, caused)
+
+
+def left_tile(row, episode_s):
+    """True if the robot did not fall but its record ends before the episode does: it walked off the terrain tile."""
+    return not fell(row) and float(row["length_s"]) < episode_s - 0.05
+
+
+def strict_count(rows, prevented, caused):
+    """The switch against no system, with the robots that walked off the tile counted as not prevented.
+
+    Information only: these lines are not in the MATCH total. The rule is the one in mujoco/reflex_test_study2.py,
+    lines 415 and 421: the episode length is the longest record without the system.
+    """
+    episode_s = max(float(r["length_s"]) for r in rows[NONE].values())
+    pairs = paired(rows, SWITCH)
+    falls = sum(fell(base) for base, r in pairs)
+    left = sum(1 for base, r in pairs if fell(base) and left_tile(r, episode_s))
+    strict = prevented - left
+    table = stored(TABLES, r"Ours, never walks again\}\s*&\s*\\textbf\{[\d.]+ \[[\d., ]+\] \(([\d.]+)\)\}")
+    print(f"\n  Strict count (information only, not in the MATCH total): episodes of {episode_s:.0f} s; a robot that")
+    print("  walked off the 26 m tile did not fall, but its record ends early, so its outcome is unknown.")
+    print(f"    of the {prevented} prevented, robots that walked off the tile with the switch on: {left}")
+    print(f"    counted as not prevented: {strict} prevented against {caused} caused, "
+          f"exact p = {mcnemar_exact(strict, caused):.4g}")
+    print(f"    {strict} of {falls} falls = {100 * strict / falls:.1f} %   stored ({table[0].group(1)}) ({table[1]})")
 
 
 def main():

@@ -9,6 +9,9 @@ results/
 __pycache__/
 *.pyc
 
+# virtual environments (.venv, and .venv-min from the README's "Start here")
+.venv*/
+
 # the paper folder is tracked, figures included
 !paper/**/*.png
 

@@ -223,16 +223,18 @@ Locked Isaac test, 5 seeds, mean. Every model's alarm thresholds are its own, ch
 IMMINENT: most falls caught with ≤ 2 % healthy and ≤ 20 % faulty-survivor alarms), so the realised costs differ. A
 comparison at the same false-alarm rate (2, 5 and 10 % of healthy runs, thresholds set on validation, post hoc) is in
 `docs/MATCHED_ALARM_RESULT.md`: LSTM and TCN are about equal and both warn earlier than logistic regression and the
-tilt rule. Source: `paper/numbers/isaac/final_test.csv`, `stats_test.json`.
+tilt rule. Sources: AUROC 1 s, AP 1 s (average precision) and C-index from `paper/numbers/isaac/stats_test.json`, which
+scores every 5th step (`paper/numbers/isaac/final_test.csv` scores every step and gives the tilt rule an AUROC 1 s of
+0.841); the Isaac alarm columns from `paper/numbers/isaac/final_test.csv`.
 
-| Model | AUROC 1 s | C-index | CAUTION: healthy alarmed | CAUTION: false alarms / h | IMMINENT: falls warned | MuJoCo: AUROC 1 s | MuJoCo: healthy alarmed (CAUTION) |
-|---|---|---|---|---|---|---|---|
-| LSTM (lstm33) | 0.955 | 0.791 | 10.0 % | 23.9 | 93.2 % | 0.940 | 14.8 % |
-| TCN | 0.956 | 0.791 | 4.3 % | 9.5 | 94.5 % | 0.940 | 16.3 % |
-| MLP | 0.936 | 0.735 | 4.5 % | 10.9 | 96.1 % | 0.873 | 47.1 % |
-| Logistic regression | 0.896 | 0.696 | 17.3 % | 55.4 | 81.3 % | 0.888 | 33.2 % |
-| Tilt rule (2 features) | 0.840 | 0.603 | 9.7 % | 42.4 | 86.2 % | 0.833 | 12.5 % |
-| lstm21 (robot) | 0.954 | — | 12.6 % | — | 93.3 % | 0.939 | 22.1 % |
+| Model | AUROC 1 s | AP 1 s | C-index | CAUTION: healthy alarmed | CAUTION: false alarms / h | IMMINENT: falls warned | MuJoCo: AUROC 1 s | MuJoCo: healthy alarmed (CAUTION) |
+|---|---|---|---|---|---|---|---|---|
+| LSTM (lstm33) | 0.955 | 0.620 | 0.791 | 10.0 % | 23.9 | 93.2 % | 0.940 | 14.8 % |
+| TCN | 0.956 | 0.625 | 0.791 | 4.3 % | 9.5 | 94.5 % | 0.940 | 16.3 % |
+| MLP | 0.936 | 0.596 | 0.735 | 4.5 % | 10.9 | 96.1 % | 0.873 | 47.1 % |
+| Logistic regression | 0.896 | 0.424 | 0.696 | 17.3 % | 55.4 | 81.3 % | 0.888 | 33.2 % |
+| Tilt rule (2 features) | 0.840 | 0.332 | 0.603 | 9.7 % | 42.4 | 86.2 % | 0.833 | 12.5 % |
+| lstm21 (robot) | 0.954 | — | — | 12.6 % | — | 93.3 % | 0.939 | 22.1 % |
 
 How to read it:
 - **LSTM and TCN are statistically tied** (AUROC 1 s: difference −0.001, p = 0.12). The TCN has fewer CAUTION false
@@ -243,7 +245,10 @@ How to read it:
   and tested with noise (`stats_test_noisy_noise1.json`), they tie (0.956 vs 0.955, p = 0.11).
 - **The argument for a sequence model is robustness**, not in-distribution ranking: under the shift to MuJoCo the MLP
   falls to 0.873 and alarms 47 % of healthy runs. The logistic-regression and tilt-rule baselines are clearly worse everywhere.
-- For the robot-only LSTM (lstm21), no paired significance test against the other models has been saved.
+- For the robot-only LSTM (lstm21), paired tests against the main LSTM are saved for MuJoCo only
+  (`paper/numbers/mujoco/stats_mujoco.json`, 5 seeds each, 200 bootstrap draws of episodes): AUROC 1 s 0.939 vs 0.940
+  (p = 0.43), but AP 1 s 0.556 vs 0.571 (p < 0.01: none of the 200 draws). No paired test on the Isaac test set is
+  saved.
 
 ## How it works
 
@@ -311,7 +316,10 @@ example test data used in model selection or train and test data that are not in
 papers across 17 fields [18]. So the data are split by whole episodes (`train/prepare.py`, line 11), the test set is a
 separate recording, and every reuse of it is listed below.
 - The **main LSTM and logistic regression were scored once**, at the git tag `locked-test-done`, with every choice
-  (thresholds, hyper-parameters) fixed on validation first (tag `final-val`).
+  (thresholds, hyper-parameters) fixed on validation first (tag `final-val`). Git cannot show this order, because the
+  first commits came after the work was done (the first six, from the first code to the test results, within 3 h 13 min
+  on 18 Nov; the two tags 14 min apart); it does show that the results table committed with the test results held only
+  the LSTM and logistic regression (`git show 5af7d8d:paper_results/final_test.csv`).
 - **Every other model was trained afterwards and scored on the same set**: MLP, TCN, tilt rule, the sensor ablation,
   leave-one-out, robust-training, sensor-corruption and matched-condition runs, and the deployment models including
   lstm21. Their choices were made on validation only, but their test numbers are **not first looks**.

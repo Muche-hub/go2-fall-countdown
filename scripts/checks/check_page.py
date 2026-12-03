@@ -8,6 +8,8 @@ Default:
 - the slider: m00005 at 5.10 s shows CAUTION with the "No countdown" wording; 1.00 s shows WARMING UP;
 - three uploads (fault start "not in file"; fall_time NaN; no fall_time, so the run is sent whole)
   and four bad uploads, each with one clear error.
+- a piece of m01285 from step 100 with its own time axis (from 2.00 s): the page moves it to start at 0, says so,
+  and shows the uncut run's alarms 2.00 s earlier, with the same warning times.
 --api-down: when the API cannot be reached, the page shows one "API not reachable" error.
 
 The page talks to the API at API_URL (default http://127.0.0.1:8000), as ui/app.py does.
@@ -92,6 +94,11 @@ def card(at):
     return cards[0]
 
 
+def rebased(at):
+    """The page's "Time re-based" captions (one for a file whose time axis does not start at 0)."""
+    return [c.value for c in at.caption if c.value.startswith("Time re-based")]
+
+
 def check_clean(at, name):
     assert not at.exception, (name, [e.value for e in at.exception])
     assert not at.error, (name, [e.value for e in at.error])
@@ -159,6 +166,7 @@ def check_page():
         at = upload(name, content)
         check_clean(at, "upload " + name)
         assert metrics(at) == expected, ("upload " + name, metrics(at), expected)
+        assert not rebased(at), ("upload " + name, rebased(at))
         print(f"upload {name}:", metrics(at))
     # no fall_time: the run is sent whole, so the IMMINENT alarm after the fall at 10.06 s shows (page note 2)
     at = upload("m00534 without fall_time.npz", bare)
@@ -167,6 +175,26 @@ def check_page():
     assert shown["Fall"] == "not in file" and shown["First CAUTION"] == "7.16 s", shown
     assert shown["First IMMINENT"] == "10.12 s" and "CAUTION before the fall" not in shown, shown
     print("upload m00534 without fall_time:", shown)
+
+    # a piece cut from a test run, with its own time axis (from 2.00 s) and fall_time: the page moves it to start
+    # at 0. The piece's first prediction is at 1.98 s of its own time, so an alarm can first come at 2.06 s
+    # (5 steps). The uncut run has none before that time (4.06 s in its own time), so the piece must show the
+    # uncut run's alarms 2.00 s earlier, and the same events and warning times.
+    start = 100
+    with np.load(os.path.join(DATA, "m01285.npz"), allow_pickle=False) as z:
+        t0 = float(z["t"][start])
+        piece = npz_bytes(t=z["t"][start:], x=z["x"][start:], signals=z["signals"], fall_time=z["fall_time"])
+    row = by_file["m01285.npz"]
+    assert float(row["first_caution"]) >= t0 + 2.06 and float(row["first_imminent"]) >= t0 + 2.06, row
+    expected = expected_metrics(row, read_trace("m01285.npz"))
+    for label, key in (("First CAUTION", "first_caution"), ("First IMMINENT", "first_imminent"), ("Fall", "fall_time")):
+        expected[label] = fmt(float(row[key]) - t0)
+    expected["Fault starts"] = "not in file"
+    at = upload("m01285 from step 100.npz", piece)
+    check_clean(at, "upload m01285 from step 100")
+    assert metrics(at) == expected, ("upload m01285 from step 100", metrics(at), expected)
+    assert rebased(at) == [f"Time re-based: the file starts at {t0:.2f} s."], rebased(at)
+    print(f"upload m01285 from step {start} (its t starts at {t0:.2f} s):", metrics(at), "|", rebased(at)[0])
 
     t = np.arange(200) * 0.02
     x = np.zeros((200, 21), np.float32)

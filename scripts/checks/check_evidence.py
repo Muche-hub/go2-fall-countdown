@@ -73,8 +73,8 @@ EXPECT = {
     "serving/README.md:569-572": ("**A late answer.**", "This has not been tested."),
     "serving/README.md:482-484": ("On 2 Dec 2026 pytest passed (163 tests",
                                   "the only file in the images that has changed is this one, a text file."),
-    "CLAUDE.md:428": "pytest: 85 passed in 130 s, with the one starlette warning (the count on 25 Nov; 163 tests since",
-    "CLAUDE.md:455": ("- The 23 Nov review is done; its notes (`.scratch/review/REVIEW.md`) stayed outside the repository.",
+    "CLAUDE.md:429": "pytest: 85 passed in 130 s, with the one starlette warning (the count on 25 Nov; 163 tests since",
+    "CLAUDE.md:456": ("- The 23 Nov review is done; its notes (`.scratch/review/REVIEW.md`) stayed outside the repository.",
                       "which has since been merged into main."),
     "scripts/checks/check_reliability.py:58": "batch B task file (30 Nov 2026, kept outside the repository)",
     "README.md:131": "| 90.8 % (met) | not computed with the served rule |",
@@ -206,8 +206,8 @@ EXPECT = {
                                                         "false_alarms_per_hour_healthy 29.4 0.000"),
     # docs/review_log.md (also used by EVIDENCE.md where the same pointer appears)
     "serving/README.md:556-558": "p99 of 8.97, 10.72 and 11.68 ms. One of those calls took 30.9 ms.",
-    "CLAUDE.md:323": "The review (finding m7",
-    "CLAUDE.md:423": "m8: both images rebuilt from the m7 commit 5566769",
+    "CLAUDE.md:324": "The review (finding m7",
+    "CLAUDE.md:424": "m8: both images rebuilt from the m7 commit 5566769",
     "serving/reliability.txt:129": "First-alarm times changed: 33 of 60",
     "serving/reliability.txt:144-149": "Follow-up, added 30 Nov 2026 after the first run: Rakan checked whether the "
                                        "swap can be seen in the mean FL_hip - FR_hip angle. Over every 100-step window "
@@ -272,8 +272,16 @@ EXPECT = {
                           "([docs/NOTE_brace_269.md](docs/NOTE_brace_269.md))."),
     "README.md:526": "| Per-run outputs (`results/`) | no: local working folder, except "
                      "`results/reflex/reflexstudy2_lstm21_seed9303_final_40s_summary.txt`, added on 2 Dec;",
-    "CLAUDE.md:453-454": ("Closed on 2 Dec 2026 (branch `followup-21`): PR #21 adds the number of healthy robots",
+    "CLAUDE.md:454-455": ("Closed on 2 Dec 2026 (branch `followup-21`): PR #21 adds the number of healthy robots",
                           "Muche's explanation is in `docs/NOTE_brace_269.md`"),
+    # 3 Dec: the third mock grading
+    "ui/app.py:112-119": ("# the API and output.warning_time count time from the first sample",
+                          "return groups, t, fall_time, has_fall_time, t_start"),
+    "ui/app.py:339-340": ("if t_start != 0:", 'st.caption(f"Time re-based: the file starts at {t_start:.2f} s.")'),
+    "serving/README.md:256": "A file whose `t` does not start at 0, such as a piece cut from a longer run, is moved to "
+                             "start at 0 (`t` and `fall_time` together), and the page says so.",
+    "scripts/checks/check_page.py:179-197": ("# a piece cut from a test run, with its own time axis (from 2.00 s)",
+                                             'print(f"upload m01285 from step {start}'),
 }
 
 FAILS = []

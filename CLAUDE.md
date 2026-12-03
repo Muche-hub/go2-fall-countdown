@@ -221,6 +221,7 @@ Run locally, with the API on port 8000: `API_URL=http://127.0.0.1:8000 PYTHONPAT
   - The fault start shows "not in file".
   - A NaN `fall_time` shows Fall "none"; a missing one shows "not in file".
   - The page sends `rate_hz` = 1 / median step of `t`, so the API rejects a run that is not at 50 Hz.
+  - A file whose `t` does not start at 0 is moved to start at 0 (`t` and `fall_time` together), because the API and `output.warning_time` count time from the first sample; the page shows "Time re-based: the file starts at X s." (Rakan, 3 Dec 2026; third mock review, flag 2: m01285 from step 100 showed warnings of 2.56 s and 2.18 s in place of 0.56 s and 0.18 s).
 - A run with a known fall time is sent only up to the fall; the fall is marked, and a caption says so.
 
 **Layout, from top to bottom:**

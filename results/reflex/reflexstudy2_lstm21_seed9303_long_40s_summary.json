@@ -1,0 +1,256 @@
+{
+ "model": "lstm21",
+ "seed": 9303,
+ "episodes": 300,
+ "primary": "v3 SAFE-COMBO slow@caution+stand@imminent",
+ "conditions": {
+  "COMBO STOP@caution+BRACE@imminent": {
+   "falls": 138,
+   "prevented_%": 15.217391304347828,
+   "ci95": [
+    10.1736119387597,
+    22.145256432719478
+   ],
+   "later_%": 32.608695652173914,
+   "mean_gain_s": 3.172,
+   "tipping_prevented_%": 20.73170731707317,
+   "sinking_prevented_%": 7.142857142857142,
+   "survivors": 162,
+   "started_%": 44.44444444444444,
+   "healthy_started_%": 28.57142857142857,
+   "caused_fall_%": 8.024691358024691,
+   "speed_lost_mps": 0.06213231867667181,
+   "reflex_on_s": 6.083611111111111
+  },
+  "ORACLE STOP  1.0 s before": {
+   "falls": 138,
+   "prevented_%": 27.536231884057973,
+   "ci95": [
+    20.76815378498257,
+    35.52111537159773
+   ],
+   "later_%": 35.507246376811594,
+   "mean_gain_s": 2.782040816326531,
+   "tipping_prevented_%": 23.170731707317074,
+   "sinking_prevented_%": 33.92857142857143
+  },
+  "v3 SAFE-COMBO slow@caution+stand@imminent": {
+   "falls": 138,
+   "prevented_%": 11.594202898550725,
+   "ci95": [
+    7.263840593820414,
+    18.00490989968784
+   ],
+   "later_%": 58.69565217391305,
+   "mean_gain_s": 4.064197530864197,
+   "tipping_prevented_%": 14.634146341463413,
+   "sinking_prevented_%": 7.142857142857142,
+   "survivors": 162,
+   "started_%": 44.44444444444444,
+   "healthy_started_%": 28.57142857142857,
+   "caused_fall_%": 7.4074074074074066,
+   "speed_lost_mps": 0.03710379937378724,
+   "reflex_on_s": 5.341666666666667
+  },
+  "STOP @ caution LATCH (walking policy, never released)": {
+   "falls": 138,
+   "prevented_%": 31.15942028985507,
+   "ci95": [
+    24.030592297139478,
+    39.308794737411745
+   ],
+   "later_%": 26.08695652173913,
+   "mean_gain_s": 3.8272222222222223,
+   "tipping_prevented_%": 28.04878048780488,
+   "sinking_prevented_%": 35.714285714285715,
+   "survivors": 162,
+   "started_%": 44.44444444444444,
+   "healthy_started_%": 28.57142857142857,
+   "caused_fall_%": 3.7037037037037033,
+   "speed_lost_mps": 0.2152963488306,
+   "reflex_on_s": 29.493888888888883
+  },
+  "v3 SAFE @ caution LATCH (never released)": {
+   "falls": 138,
+   "prevented_%": 43.47826086956522,
+   "ci95": [
+    35.494711514772305,
+    51.81507630488004
+   ],
+   "later_%": 27.536231884057973,
+   "mean_gain_s": 3.212631578947368,
+   "tipping_prevented_%": 36.58536585365854,
+   "sinking_prevented_%": 53.57142857142857,
+   "survivors": 162,
+   "started_%": 44.44444444444444,
+   "healthy_started_%": 28.57142857142857,
+   "caused_fall_%": 4.938271604938271,
+   "speed_lost_mps": 0.21002678560978957,
+   "reflex_on_s": 28.732499999999998
+  },
+  "v3 SAFE-COMBO LATCH (never released)": {
+   "falls": 138,
+   "prevented_%": 42.028985507246375,
+   "ci95": [
+    34.11867089821718,
+    50.3710697702468
+   ],
+   "later_%": 31.88405797101449,
+   "mean_gain_s": 3.5459090909090905,
+   "tipping_prevented_%": 32.926829268292686,
+   "sinking_prevented_%": 55.35714285714286,
+   "survivors": 162,
+   "started_%": 44.44444444444444,
+   "healthy_started_%": 28.57142857142857,
+   "caused_fall_%": 5.555555555555555,
+   "speed_lost_mps": 0.20619448207382765,
+   "reflex_on_s": 28.125833333333333
+  },
+  "v3 SLOW LATCH 0.2 m/s (never stands, never released)": {
+   "falls": 138,
+   "prevented_%": 41.30434782608695,
+   "ci95": [
+    33.433263817940194,
+    49.646453274929605
+   ],
+   "later_%": 28.985507246376812,
+   "mean_gain_s": 3.249,
+   "tipping_prevented_%": 34.146341463414636,
+   "sinking_prevented_%": 51.78571428571429,
+   "survivors": 162,
+   "started_%": 44.44444444444444,
+   "healthy_started_%": 28.57142857142857,
+   "caused_fall_%": 6.790123456790123,
+   "speed_lost_mps": 0.2018818711292894,
+   "reflex_on_s": 27.257777777777775
+  },
+  "v3 ALWAYS-SLOW (safe policy, 0.2 m/s cap)": {
+   "falls": 138,
+   "prevented_%": 42.7536231884058,
+   "ci95": [
+    34.80582395159687,
+    51.09394029246129
+   ],
+   "later_%": 32.608695652173914,
+   "mean_gain_s": 2.6257777777777775,
+   "tipping_prevented_%": 39.02439024390244,
+   "sinking_prevented_%": 48.214285714285715,
+   "survivors": 162,
+   "started_%": 100.0,
+   "healthy_started_%": 100.0,
+   "caused_fall_%": 6.790123456790123,
+   "speed_lost_mps": 0.25421926180859,
+   "reflex_on_s": 37.68061728395062
+  },
+  "v3 ORACLE SAFE 1.0 s before": {
+   "falls": 138,
+   "prevented_%": 40.57971014492754,
+   "ci95": [
+    32.74961541142851,
+    48.920078105847104
+   ],
+   "later_%": 28.985507246376812,
+   "mean_gain_s": 3.2205,
+   "tipping_prevented_%": 34.146341463414636,
+   "sinking_prevented_%": 50.0
+  }
+ },
+ "tests": {
+  "v3 SAFE-COMBO slow@caution+stand@imminent vs COMBO": {
+   "only_it": 8,
+   "only_ref": 13,
+   "p": 0.38331031799316406
+  },
+  "v3 SAFE-COMBO slow@caution+stand@imminent vs STOP": {
+   "only_it": 0,
+   "only_ref": 0,
+   "p": 1.0
+  },
+  "v3 SAFE-COMBO slow@caution+stand@imminent vs none": {
+   "prevented": 16,
+   "caused": 12,
+   "net": 4,
+   "p": 0.5715881884098053
+  },
+  "STOP @ caution LATCH (walking policy, never released) vs COMBO": {
+   "only_it": 28,
+   "only_ref": 6,
+   "p": 0.00019512558355927467
+  },
+  "STOP @ caution LATCH (walking policy, never released) vs STOP": {
+   "only_it": 0,
+   "only_ref": 0,
+   "p": 1.0
+  },
+  "STOP @ caution LATCH (walking policy, never released) vs none": {
+   "prevented": 43,
+   "caused": 6,
+   "net": 37,
+   "p": 5.7277652842913085e-08
+  },
+  "v3 SAFE @ caution LATCH (never released) vs COMBO": {
+   "only_it": 46,
+   "only_ref": 7,
+   "p": 4.003196174551249e-08
+  },
+  "v3 SAFE @ caution LATCH (never released) vs STOP": {
+   "only_it": 0,
+   "only_ref": 0,
+   "p": 1.0
+  },
+  "v3 SAFE @ caution LATCH (never released) vs none": {
+   "prevented": 60,
+   "caused": 8,
+   "net": 52,
+   "p": 5.7477609314866146e-11
+  },
+  "v3 SAFE-COMBO LATCH (never released) vs COMBO": {
+   "only_it": 46,
+   "only_ref": 9,
+   "p": 4.336383137015787e-07
+  },
+  "v3 SAFE-COMBO LATCH (never released) vs STOP": {
+   "only_it": 0,
+   "only_ref": 0,
+   "p": 1.0
+  },
+  "v3 SAFE-COMBO LATCH (never released) vs none": {
+   "prevented": 58,
+   "caused": 9,
+   "net": 49,
+   "p": 6.811497890247056e-10
+  },
+  "v3 SLOW LATCH 0.2 m/s (never stands, never released) vs COMBO": {
+   "only_it": 45,
+   "only_ref": 9,
+   "p": 7.288430776686283e-07
+  },
+  "v3 SLOW LATCH 0.2 m/s (never stands, never released) vs STOP": {
+   "only_it": 0,
+   "only_ref": 0,
+   "p": 1.0
+  },
+  "v3 SLOW LATCH 0.2 m/s (never stands, never released) vs none": {
+   "prevented": 57,
+   "caused": 11,
+   "net": 46,
+   "p": 1.2750032374450517e-08
+  },
+  "v3 ALWAYS-SLOW (safe policy, 0.2 m/s cap) vs COMBO": {
+   "only_it": 45,
+   "only_ref": 7,
+   "p": 6.973810151578164e-08
+  },
+  "v3 ALWAYS-SLOW (safe policy, 0.2 m/s cap) vs STOP": {
+   "only_it": 0,
+   "only_ref": 0,
+   "p": 1.0
+  },
+  "v3 ALWAYS-SLOW (safe policy, 0.2 m/s cap) vs none": {
+   "prevented": 59,
+   "caused": 11,
+   "net": 48,
+   "p": 4.466174729063311e-09
+  }
+ }
+}

@@ -1,0 +1,15 @@
+alarm,pass,kind,time_s,cause,in_steady_walking,chance_as_seen,chance_calmest,swap older 1.5 s,swap newest 0.5 s,swap fwd acc,swap side acc,swap vert acc,swap gyro,swap tilt,swap joints
+1,Pass 1,CAUTION,8.1,start,False,0.211,0.009,0.015,0.168,0.268,0.245,0.208,0.324,0.235,0.137
+2,Pass 1,CAUTION,17.88,steering,True,0.246,0.009,0.241,0.023,0.241,0.211,0.239,0.127,0.293,0.135
+3,Pass 1,CAUTION,32.24,sideways sway,True,0.36,0.009,0.405,0.022,0.279,0.173,0.3,0.31,0.424,0.062
+4,Pass 1,CAUTION,33.38,stop,False,0.638,0.009,0.822,0.034,0.306,0.515,0.691,0.576,0.632,0.241
+5,Pass 2,CAUTION,7.24,start,False,0.249,0.011,0.035,0.09,0.283,0.181,0.203,0.124,0.251,0.229
+6,Pass 2,CAUTION,10.64,start,True,0.504,0.009,0.062,0.17,0.434,0.266,0.708,0.454,0.498,0.5
+7,Pass 3,CAUTION,7.86,start,False,0.215,0.012,0.015,0.169,0.185,0.231,0.259,0.261,0.173,0.188
+8,Pass 3,CAUTION,22.18,sideways sway,True,0.237,0.009,0.276,0.016,0.265,0.07,0.268,0.163,0.299,0.138
+9,Pass 4,CAUTION,6.58,start,False,0.654,0.018,0.156,0.275,0.664,0.223,0.793,0.639,0.652,0.607
+10,Pass 4,CAUTION,7.24,start,False,0.265,0.018,0.094,0.148,0.318,0.214,0.266,0.255,0.304,0.192
+11,Pass 4,CAUTION,24.78,sideways sway,True,0.838,0.018,0.871,0.032,0.871,0.06,0.815,0.679,0.831,0.471
+12,Pass 4,IMMINENT,24.8,sideways sway,True,0.594,0.002,0.634,0.002,0.638,0.005,0.565,0.376,0.578,0.253
+13,Pass 4,CAUTION,25.86,sideways sway,True,0.27,0.018,0.194,0.081,0.363,0.119,0.237,0.27,0.284,0.158
+14,Pass 4,CAUTION,27.6,stop,False,0.315,0.018,0.394,0.032,0.034,0.366,0.185,0.267,0.445,0.386

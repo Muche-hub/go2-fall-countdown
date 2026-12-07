@@ -1,0 +1,6 @@
+cause,kind,alarms,in_steady_walking
+sideways sway,CAUTION,4,4
+sideways sway,IMMINENT,1,1
+start,CAUTION,6,1
+steering,CAUTION,1,1
+stop,CAUTION,2,0

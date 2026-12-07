@@ -280,22 +280,37 @@ def figures(rec, names, A, DR, p, out):
     for x in ax:
         for _, row in al.iterrows():
             x.axvline(row.time_s, color=COL[row.cause], lw=0.7, alpha=0.45, zorder=0)
-    ax[0].plot(t, r["C"][:, -1], lw=0.7, color="0.25"); ax[0].axhline(p.caution_thr, ls="--", lw=0.6, color="0.4")
+    for u, w in runs(r["steady"]):                                              # steady walking, light band
+        ax[0].axvspan(t[u], t[w - 1], color="0.93", lw=0, zorder=-1)
+    ax[0].plot(t, r["C"][:, 9], lw=0.6, color="0.65")
+    ax[0].plot(t, r["C"][:, -1], lw=0.7, color="0.2")
+    ax[0].axhline(p.caution_thr, ls="--", lw=0.6, color="0.3"); ax[0].axhline(p.imminent_thr, ls=":", lw=0.8, color="0.45")
     for _, row in al.iterrows():
         i = int(np.argmin(np.abs(t - row.time_s)))
         ax[0].scatter(row.time_s, r["C"][i, -1], s=26, marker=MK[row.cause], color=COL[row.cause], edgecolor="white", linewidth=0.4, zorder=3)
-    ax[0].set_ylim(0, 0.8); ax[0].set_ylabel("F(3 s)"); ax[0].text(0.5, p.caution_thr + 0.03, "CAUTION", color="0.4")
+    x0 = max(0.0, t[np.argmax(r["legs"])] - 3.0)
+    ax[0].set_ylim(0, 0.8); ax[0].set_ylabel("fall chance")
+    tr = matplotlib.transforms.blended_transform_factory(ax[0].transAxes, ax[0].transData)
+    ax[0].text(1.01, p.caution_thr, "CAUTION\n(F 3 s)", transform=tr, va="center", color="0.3", fontsize=6.5)
+    ax[0].text(1.01, p.imminent_thr, "IMMINENT\n(F 1 s)", transform=tr, va="center", color="0.45", fontsize=6.5)
     ax[1].plot(t, np.where(r["legs"], r["v"], np.nan), lw=0.8, color="0.2"); ax[1].set_ylim(-0.05, 0.85)
     ax[1].set_yticks([0, 0.4, 0.8]); ax[1].set_ylabel("speed\n(m/s)")
     ax[2].plot(t, np.where(r["legs"], r["yaw"], np.nan), lw=0.8, color=COL["steering"]); ax[2].axhline(0, lw=0.5, color="0.7")
     ax[2].set_ylim(-0.3, 0.3); ax[2].set_ylabel("yaw rate\n(rad/s)")
     ax[3].plot(t, np.where(r["legs"], r["liny"], np.nan), lw=0.8, color=COL["sideways sway"]); ax[3].axhline(0, lw=0.5, color="0.7")
-    ax[3].set_ylim(-1.6, 1.6); ax[3].set_ylabel("side acc\n(m/s²)"); ax[3].text(0.5, -1.4, "< 0: toward the right", color="0.4")
-    ax[3].set_xlabel("time (s)"); ax[3].set_xlim(0, t[-1] + 0.3)
+    ax[3].axhline(-0.6, ls="--", lw=0.5, color=COL["sideways sway"], alpha=0.6)
+    ax[3].text(1.01, -0.6, "−0.6", transform=matplotlib.transforms.blended_transform_factory(ax[3].transAxes, ax[3].transData), va="center", color=COL["sideways sway"], fontsize=6.5)
+    ax[3].set_ylim(-1.6, 1.6); ax[3].set_ylabel("side acc\n(m/s²)"); ax[3].text(x0 + 0.3, -1.45, "< 0: toward the right", color="0.4")
+    x1 = min(t[-1], t[len(r["legs"]) - 1 - np.argmax(r["legs"][::-1])] + 2.0)
+    ax[3].set_xlabel("time (s)"); ax[3].set_xlim(x0, x1)
     fig.align_ylabels(ax)
-    fig.legend(handles=legend(["start", "steering", "sideways sway", "stop"]), loc="upper center", ncol=4,
-               bbox_to_anchor=(0.55, 1.0), handletextpad=0.2, columnspacing=0.8)
-    fig.subplots_adjust(top=0.92, left=0.2, right=0.97, bottom=0.1)
+    cz = legend(["start", "steering", "sideways sway", "stop"])
+    sg = [Line2D([], [], lw=0.9, color="0.2", label="F(3 s)"), Line2D([], [], lw=0.9, color="0.65", label="F(1 s)"),
+          plt.Rectangle((0, 0), 1, 1, color="0.93", label="steady walking")]
+    hh = [cz[0], sg[0], cz[1], sg[1], cz[2], sg[2], cz[3]]          # legend fills by column: causes on row 1
+    fig.legend(handles=hh, loc="upper center", ncol=4, bbox_to_anchor=(0.53, 1.0), handletextpad=0.3,
+               columnspacing=0.8, handlelength=1.3)
+    fig.subplots_adjust(top=0.88, left=0.19, right=0.85, bottom=0.1)
     fig.savefig(os.path.join(out, "fig_real_pass1_causes.png")); plt.close(fig)
 
 

@@ -1,0 +1,4 @@
+cause,kind,alarms,in_steady_walking
+sideways sway,CAUTION,3,3
+start,CAUTION,9,0
+stop,CAUTION,9,0

@@ -1,0 +1,36 @@
+1796824774.007200914  --- Unitree Robotics --- 
+1796824774.009987349      Go2 Controller 
+1796824774.012349531 [2026-12-09 15:59:34.003] [info] Waiting for connection to robot...
+1796824774.206318841 [2026-12-09 15:59:34.203] [info] Connected to robot.
+1796824774.208875534 [2026-12-09 15:59:34.204] [info] Initializing State_Passive ...
+1796824774.211214108 [2026-12-09 15:59:34.204] [info] Initializing State_FixStand ...
+1796824774.213655036 [2026-12-09 15:59:34.204] [info] Initializing State_Velocity ...
+1796824774.215897819 [2026-12-09 15:59:34.208] [info] Policy directory: /home/muche/unitree_rl_lab/logs/rsl_rl/unitree_go2_final/2026-10-25_10-00-28
+1796824774.259661428 [2026-12-09 15:59:34.258] [info] FSM: Start Passive
+1796824869.987600735 Press [L2 + A] to enter FixStand mode.
+1796824869.990730600 And then press [Start] to start controlling the robot.
+1796824869.993318544 [2026-12-09 16:01:09.984] [info] FSM: Change state from Passive to FixStand
+1796824890.409600355 [2026-12-09 16:01:30.406] [info] FSM: Change state from FixStand to Velocity
+1796825252.147965591 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796825252.307666004 [CRUISE] OFF (back to sticks)
+1796825253.748089297 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796825255.647969793 [CRUISE] OFF (back to sticks)
+1796825572.628086240 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796825580.928042246 [CRUISE] OFF (back to sticks)
+1796825623.168163655 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796825630.528281158 [CRUISE] OFF (back to sticks)
+1796825631.227970908 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796825631.608433620 [CRUISE] OFF (back to sticks)
+1796825695.928109801 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796825709.888116006 [CRUISE] OFF (back to sticks)
+1796825760.988025229 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796825777.308149072 [CRUISE] OFF (back to sticks)
+1796825832.768184242 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796825843.508088108 [CRUISE] OFF (back to sticks)
+1796825887.408085959 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796825888.507957193 [CRUISE] OFF (back to sticks)
+1796826063.868259953 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796826064.627881741 [CRUISE] OFF (back to sticks)
+1796826173.227929398 [CRUISE] ON  vx=0.6 vy=0 wz=0
+1796826184.368268424 [CRUISE] OFF (back to sticks)
+1796826367.700897636 [2026-12-09 16:26:07.699] [info] FSM: Change state from Velocity to Passive

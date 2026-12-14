@@ -1,0 +1,3 @@
+command_mps,true_speed_median,leg_estimate_median,estimate_over_true
+0.4,0.275,0.254,0.925
+0.6,0.459,0.429,0.934

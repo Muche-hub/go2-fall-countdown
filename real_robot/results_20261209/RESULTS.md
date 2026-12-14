@@ -55,4 +55,14 @@ Commands (repo root):
     python3 real_robot/alarm_causes.py real_robot/data/20261209/*.csv --out real_robot/results_20261209
     python3 real_robot/r1_vs_stick.py --log real_robot/data/20261209/ctrl_20261209_155933.log \
         --day7 "real_robot/data/20261207/*p15998_steady_v06*.csv" \
-        --day9 "real_robot/data/20261209/*.csv" --out real_robot/results_20261209
+        --day9 "real_robot/data/20261209/*.csv" --out real_robot/results_20261209 \
+        --photo real_robot/figures/robot_photo_go2_tethered.png
+
+## Added 14 Dec: numbers used in the paper
+
+- `table_risk_levels.csv`: F(3 s) median, 90th percentile and maximum in steady walking per group
+  (R1 cruise 0.025 / 0.042; sticks 9 Dec 0.064 / 0.140; sticks 7 Dec 0.041 / 0.108; CAUTION line 0.208).
+- `table_swap_summary.csv`: how many alarms each swap removes (oldest 1.5 s: 9 of 9 start alarms;
+  newest 0.5 s: 9 of 9 stop alarms; sideways acceleration: 3 of 3 sway alarms and 6 of the 18 others).
+- `fig4_paper_real_go2.png`: the paper's Fig. 4 (photo as panel a), made with `--photo`.
+- `PAPER_NUMBERS.md`: every real-robot number in the paper, with the file and column it comes from.

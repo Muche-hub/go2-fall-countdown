@@ -175,7 +175,7 @@ def main():
             fig.text(0.015, 0.99, "a", fontweight="bold", fontsize=9, va="top")
             fig.text(0.015, 0.765, "b", fontweight="bold", fontsize=9, va="top")
         AX = []
-        for c, (n, title) in enumerate([(4, "R1 cruise (Pass 4)"), (6, "sticks (Pass 6)")]):
+        for c, (n, title) in enumerate([(4, "Constant command"), (6, "Manually controlled")]):
             r = rec[("20261209", n)]
             t, legs = r["t"], r["legs"]
             seg = max(r["segs"], key=lambda s: s[1] - s[0])
@@ -201,7 +201,7 @@ def main():
                 ax[0].plot([t[u], t[w - 1]], [0.8, 0.8], lw=2.2, color="#2a9d8f", solid_capstyle="butt")
             if r["cr"].any():
                 u, w = A.runs(r["cr"])[0]
-                ax[0].text((t[u] + t[w - 1]) / 2, 0.84, "R1 held", fontsize=7, color="#2a9d8f", va="bottom", ha="center")
+                ax[0].text((t[u] + t[w - 1]) / 2, 0.84, "0.6 m/s held", fontsize=7, color="#2a9d8f", va="bottom", ha="center")
             ax[0].set_ylim(0, 1.0); ax[0].set_yticks([0, 0.4, 0.8])
             ax[1].plot(t, np.where(legs, r["v"], np.nan), lw=0.8, color="0.15")
             ax[1].set_ylim(-0.05, 0.95); ax[1].set_yticks([0, 0.4, 0.8])
@@ -217,7 +217,7 @@ def main():
                     plt.setp(x.get_yticklabels(), visible=False)
             ax[0].set_title(title, fontsize=7.5, pad=3, loc="left")
             AX.append(ax)
-        for i, lab in enumerate(["probability", "speed\n(m/s)", "yaw\n(rad/s)", "side acc.\n(m/s²)"]):
+        for i, lab in enumerate(["probability", "speed\n(m/s)", "yaw\n(rad/s)", "lat. acc.\n(m/s²)"]):
             AX[0][i].set_ylabel(lab, labelpad=2, fontsize=7)
         fig.align_ylabels(AX[0])
         tr = mtr.blended_transform_factory(AX[0][0].transAxes, AX[0][0].transData)
@@ -225,7 +225,8 @@ def main():
         AX[0][0].text(0.42, p.imminent_thr + 0.02, "IMMINENT", transform=tr, ha="center", va="bottom", fontsize=7, color="0.45")
         hh = [Line2D([], [], lw=0.9, color="0.15", label="F(3 s)"), Line2D([], [], lw=0.9, color="0.62", label="F(1 s)"),
               Patch(color="0.92", label="steady walking")]
-        hh += [Line2D([], [], ls="", marker=MK[k], color=COL[k], markeredgecolor="white", markersize=5, label=k)
+        hh += [Line2D([], [], ls="", marker=MK[k], color=COL[k], markeredgecolor="white", markersize=5,
+                         label={"sideways sway": "lateral sway"}.get(k, k))
                for k in ("start", "stop", "sideways sway")]
         if photo is None:
             fig.legend(handles=hh, loc="upper center", bbox_to_anchor=(0.58, 1.0), ncol=3, fontsize=7,
